@@ -158,6 +158,15 @@ input::placeholder { color:#6f7276; }
 .ldm-eta-time.cnl s { text-decoration-thickness:2px; }
 .ldm-no-flights { text-align:center; padding:10px 0; color:var(--sub); font-size:0.8rem; }
 .ldm-img { width:100%; border-radius:3px; display:block; margin-bottom:8px; cursor:pointer; border:1px solid #000; }
+.ldm-pdf { border:1px solid #000; border-radius:3px; margin-bottom:8px; overflow:hidden; background:#000; }
+.ldm-pdf-head { display:flex; align-items:center; gap:7px; padding:6px 8px; background:var(--title); border-bottom:1px solid #6a6e74; color:#4a4d51; font-size:0.74rem; font-weight:800; text-shadow:0 1px 0 rgba(255,255,255,0.8); }
+.ldm-pdf-head i { color:var(--danger); font-size:0.9rem; }
+.ldm-pdf-head span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ldm-pdf-open { flex-shrink:0; font-size:0.66rem; font-weight:800; color:#4a4d51; text-decoration:none; border:1px solid #8a8e94; border-radius:4px; padding:2px 7px; background:linear-gradient(180deg,#fff 0%,#e4e6e8 100%); }
+.ldm-pdf-pages { background:#fff; }
+.ldm-pdf-page { display:block; width:100%; height:auto; cursor:pointer; border-bottom:1px solid #ccc; }
+.ldm-pdf-page:last-child { border-bottom:none; }
+.ldm-file { display:flex; align-items:center; gap:7px; margin-bottom:8px; padding:9px 10px; border:1px solid #666a70; border-radius:3px; background:#000; color:var(--text); font-size:0.78rem; font-weight:700; text-decoration:none; }
 .ldm-text-block { font-family:Menlo,monospace; font-size:0.74rem; color:var(--text); background:#000; border:1px solid #666a70; border-radius:3px; padding:9px 10px; margin-bottom:8px; white-space:pre-wrap; line-height:1.55; }
 #ldmContent { margin-top:10px; }
 .ldm-parse { background:#000; border:1px solid #666a70; border-radius:3px; padding:10px; margin-bottom:10px; }

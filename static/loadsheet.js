@@ -966,18 +966,76 @@ async function selectLdmFlight(el) {
       items.innerHTML = '<div class="ldm-no-flights">No content on the Notion page for this flight</div>';
       return;
     }
-    items.innerHTML = list.map(it => {
+    // PDF 附件放最上面並直接攤開，其他檔案、圖片、文字照原本順序接在後面
+    const isPdf = it => it.type === 'file' && (it.pdf || /\.pdf(\?|$)/i.test(it.title || '') || /\.pdf(\?|$)/i.test(it.url || ''));
+    const cleanName = t => (t || '').replace(/\uFFFD+/g, '').trim() || 'PDF'; // Notion 上有些檔名本身就帶亂碼字元
+    const pdfs  = list.filter(isPdf).map(it => ({ ...it, title: cleanName(it.title) }));
+    const rest  = list.filter(it => !isPdf(it));
+    items.innerHTML = pdfs.map((it, i) => `
+      <div class="ldm-pdf" data-pdf="${i}">
+        <div class="ldm-pdf-head"><i class="bi bi-file-earmark-pdf"></i><span>${escHtml(it.title || 'PDF')}</span>
+          <a class="ldm-pdf-open" href="${it.url}" target="_blank" rel="noopener">OPEN</a></div>
+        <div class="ldm-pdf-pages"><div class="ldm-loading"><i class="bi bi-arrow-clockwise ldm-spin"></i> Opening PDF…</div></div>
+      </div>`).join('') + rest.map(it => {
       if (it.type === 'image') {
         return `<img class="ldm-img" src="${it.url}" alt="${flight} LDM" onclick="openImgModal('${it.url}','${flight} LDM')">`;
+      }
+      if (it.type === 'file') {
+        return `<a class="ldm-file" href="${it.url}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-arrow-down"></i> ${escHtml(it.title || 'File')}</a>`;
       }
       if (it.type === 'text' && it.text) {
         return `<div class="ldm-text-block">${it.text.replace(/</g,'&lt;')}</div>`;
       }
       return '';
     }).join('');
+    pdfs.forEach((it, i) => renderLdmPdf(items.querySelector(`[data-pdf="${i}"] .ldm-pdf-pages`), it, flight, seq));
   } catch(e) {
     if (seq !== _ldmDetailSeq) return;
     items.innerHTML = '<div class="ldm-no-flights">Failed to load, please try again later</div>';
+  }
+}
+
+/* ── PDF 附件直接攤開：PDF.js 逐頁畫成圖，點頁面用原本的放大檢視（雙指縮放／拖曳） ── */
+const PDFJS_VER = '4.10.38';
+let _pdfjs = null;
+function loadPdfJs() {
+  if (!_pdfjs) {
+    _pdfjs = import(`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.min.mjs`).then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.worker.min.mjs`;
+      return lib;
+    }).catch(e => { _pdfjs = null; throw e; });
+  }
+  return _pdfjs;
+}
+const PDF_MAX_PAGES = 12;
+async function renderLdmPdf(box, it, flight, seq) {
+  if (!box) return;
+  try {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ url: it.url }).promise;
+    if (seq !== _ldmDetailSeq) return;
+    box.innerHTML = '';
+    const n = Math.min(doc.numPages, PDF_MAX_PAGES);
+    for (let p = 1; p <= n; p++) {
+      const page = await doc.getPage(p);
+      if (seq !== _ldmDetailSeq) return;
+      const base  = page.getViewport({ scale: 1 });
+      const scale = Math.min(4, 1600 / base.width); // 約 1600px 寬：放大檢視到 6 倍細字仍清楚
+      const vp    = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.className = 'ldm-pdf-page';
+      canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      const title = `${flight} · ${it.title || 'PDF'}${n > 1 ? ` (${p}/${doc.numPages})` : ''}`;
+      canvas.onclick = () => openImgModal(canvas.toDataURL('image/jpeg', 0.92), title);
+      box.appendChild(canvas);
+    }
+    if (doc.numPages > n) {
+      box.insertAdjacentHTML('beforeend', `<div class="ldm-no-flights">Showing first ${n} of ${doc.numPages} pages — tap OPEN for the full PDF</div>`);
+    }
+  } catch (e) {
+    if (seq !== _ldmDetailSeq) return;
+    box.innerHTML = `<div class="ldm-no-flights">Couldn't open the PDF here — tap OPEN to view it</div>`;
   }
 }
 

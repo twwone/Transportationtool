@@ -3550,10 +3550,12 @@ def _asiaair_fetch_detail(notion_id: str):
 
         if btype == "image" and source:
             items.append({"type": "image", "url": _asiaair_image_url(source, bid, space_id), "title": title, "sig": f"{bid}:{source}"})
-        elif btype == "file" and source:
+        elif btype in ("file", "pdf") and source:
             url = _asiaair_signed_file_url(source, bid, space_id)
             if url:
-                items.append({"type": "file", "url": url, "title": title or "檔案", "sig": f"{bid}:{source}"})
+                is_pdf = btype == "pdf" or source.split("?")[0].lower().endswith(".pdf") or title.lower().endswith(".pdf")
+                items.append({"type": "file", "url": url, "title": title or ("PDF" if is_pdf else "檔案"),
+                              "pdf": is_pdf, "sig": f"{bid}:{source}"})
         elif btype in ("text", "bulleted_list", "numbered_list", "to_do", "callout"):
             text = _asiaair_plain_text(props.get("title", []))
             if text.strip():
