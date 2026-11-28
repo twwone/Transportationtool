@@ -25,6 +25,9 @@ html.aa-enter-back body    { animation: aaInLeft .42s cubic-bezier(.32,.72,0,1) 
 /* 有播轉場的頁面關掉原本的 pageIn（避免動畫疊加，也避免 body transform 讓 fixed 失效） */
 html.vt-run body { animation: none !important; }
 
+/* 取消點擊延遲（雙擊縮放判定），按下立即反應 */
+html.aa-app, html.aa-app body { touch-action: manipulation; }
+
 /* ── 所有按鈕：按下縮小回彈（:where 權重 0，頁面原本的 :active 樣式優先） ── */
 html.aa-app :where(button, a, [role=button], input[type=button], input[type=submit], select, summary) {
   -webkit-tap-highlight-color: transparent;

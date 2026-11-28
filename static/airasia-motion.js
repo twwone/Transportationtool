@@ -8,6 +8,9 @@
   // iOS 要有 touchstart 監聽 :active 才會觸發
   document.addEventListener('touchstart', function () {}, { passive: true });
 
+  // 新版 App 由原生接手換頁（預載＋原生推入動畫），網頁不再播自己的轉場
+  if (window.__AA_NATIVE_NAV) return;
+
   // 只有「點連結」換頁才播轉場；左邊緣滑動返回已有系統動畫，不重播
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]');
