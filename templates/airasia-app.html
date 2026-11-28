@@ -30,7 +30,7 @@ nav a {
 nav a:active { transform: scale(0.96); opacity: 0.85; transition-duration: .06s; }
 .rise { animation: rise .6s cubic-bezier(.32,.72,0,1) both; }
 .logo.rise { animation-name: logoIn; }
-.d1 { animation-delay: .06s; } .d2 { animation-delay: .12s; } .d3 { animation-delay: .2s; } .d4 { animation-delay: .26s; }
+.d1 { animation-delay: .06s; } .d2 { animation-delay: .12s; } .d3 { animation-delay: .2s; } .d4 { animation-delay: .26s; } .d5 { animation-delay: .32s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes logoIn { from { opacity: 0; transform: translate(-18px, 10px) rotate(-6deg) scale(.9); } }
 html.vt-run .rise { animation: none; }
@@ -46,6 +46,7 @@ html.vt-run .rise { animation: none; }
   <nav>
     <a class="rise d3" href="/asia-airlines">Flight Info</a>
     <a class="rise d4" href="/loadsheet">Weight &amp; Balance</a>
+    <a class="rise d5" href="/schedule">Schedule</a>
   </nav>
 </main>
 </body>

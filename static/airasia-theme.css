@@ -1,0 +1,53 @@
+/* AA STAFF App 外觀（只在 App 內生效：html.aa-app）
+   交通助理的頁面在 App 裡打開時，換成 AirAsia 紅白風格；一般瀏覽器完全不受影響。
+   目前用在：/schedule。頁面用 CSS 變數上色，這裡覆寫變數＋少數寫死顏色的元件。 */
+
+html.aa-app {
+  color-scheme: light;
+  --bg:      #f6f6f8;
+  --surface: #ffffff;
+  --border:  rgba(0,0,0,0.07);
+  --divider: rgba(0,0,0,0.08);
+  --text:    #1d1d1f;
+  --sub:     #8a8a8e;
+  --accent:  #E31B23;
+  --acc2:    rgba(227,27,35,0.08);
+}
+
+/* 頂部列：白底、紅色粗體標題（跟 App 首頁一致） */
+html.aa-app .topbar { background: rgba(255,255,255,0.94); border-bottom-color: rgba(227,27,35,0.12); }
+html.aa-app .topbar-title { color: var(--accent); font-weight: 800; letter-spacing: 0.01em; }
+html.aa-app .back-link { color: var(--accent); font-weight: 700; }
+
+/* 月份切換：紅底白字圓鈕、月份標題加粗 */
+html.aa-app .month-nav-btn { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(227,27,35,0.25); }
+html.aa-app .month-header { font-weight: 800; }
+
+/* 統計卡、日曆格：白卡＋柔和陰影 */
+html.aa-app .work-stats { border: none; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+html.aa-app .cal-cell { border-color: transparent; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+html.aa-app .cal-cell.empty { box-shadow: none; }
+html.aa-app .cal-cell.today { background: var(--accent); border-color: var(--accent); box-shadow: 0 4px 12px rgba(227,27,35,0.3); }
+html.aa-app .cal-cell.today .cal-day-num,
+html.aa-app .cal-cell.today .cal-time,
+html.aa-app .cal-cell.today .cal-off-label,
+html.aa-app .cal-cell.today .cal-class-label,
+html.aa-app .cal-cell.today .cal-leave-label { color: #fff !important; }
+html.aa-app .cal-cell.today .cal-badge { background: rgba(255,255,255,0.22); color: #fff; }
+
+/* 編輯面板按鈕：跟 App 首頁的紅色大按鈕一致 */
+html.aa-app .btn-confirm { border-radius: 16px; font-weight: 600; box-shadow: 0 4px 14px rgba(227,27,35,0.28); }
+html.aa-app .btn-reset { border-radius: 16px; }
+html.aa-app .quick-btn { font-weight: 700; }
+
+/* App 固定淺色：手機開深色模式時，把頁面裡寫死的深色樣式拉回淺色 */
+@media (prefers-color-scheme: dark) {
+  html.aa-app .topbar { background: rgba(255,255,255,0.94); }
+  html.aa-app .cal-class-label { color: #2563eb; }
+  html.aa-app .cal-leave-label.sick, html.aa-app .quick-btn.sick { color: #ea580c; }
+  html.aa-app .cal-leave-label.personal, html.aa-app .quick-btn.personal { color: #7c3aed; }
+  html.aa-app #del-input.is-error { border-color: #dc2626 !important; }
+  html.aa-app .del-success { color: #16a34a; }
+  html.aa-app .del-warning, html.aa-app .month-delete-btn { color: #dc2626; }
+  html.aa-app .anniversary-banner { background: rgba(244,114,182,0.12); color: #be185d; }
+}

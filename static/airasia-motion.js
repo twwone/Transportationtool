@@ -5,6 +5,15 @@
   var root = document.documentElement, KEY = 'aa-vt';
   root.classList.add('aa-app');
 
+  // App 內返回鍵一律回 App 首頁（.back-btn：航班／W&B，.back-link：班表）
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.back-btn, .back-link').forEach(function (a) {
+      a.setAttribute('href', '/airasia-app');
+      a.removeAttribute('onclick'); // 班表原本用 history.back()，App 裡交給原生返回
+      if (a.classList.contains('back-link')) a.textContent = '‹ Home';
+    });
+  });
+
   // iOS 要有 touchstart 監聽 :active 才會觸發
   document.addEventListener('touchstart', function () {}, { passive: true });
 
@@ -17,7 +26,7 @@
     if (!a || e.defaultPrevented || a.target === '_blank' || a.hasAttribute('download')) return;
     var u = new URL(a.href, location.href);
     if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
-    var back = a.classList.contains('back-btn') || u.pathname === '/airasia-app';
+    var back = u.pathname === '/airasia-app';
     sessionStorage.setItem(KEY, back ? 'back' : 'forward');
   });
 
