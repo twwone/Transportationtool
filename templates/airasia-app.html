@@ -27,17 +27,25 @@ nav a {
   font-size: 17px; font-weight: 600; border-radius: 16px;
   transition: transform 0.12s, opacity 0.12s;
 }
-nav a:active { transform: scale(0.97); opacity: 0.85; }
+nav a:active { transform: scale(0.96); opacity: 0.85; transition-duration: .06s; }
+.rise { animation: rise .6s cubic-bezier(.32,.72,0,1) both; }
+.logo.rise { animation-name: logoIn; }
+.d1 { animation-delay: .06s; } .d2 { animation-delay: .12s; } .d3 { animation-delay: .2s; } .d4 { animation-delay: .26s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes logoIn { from { opacity: 0; transform: translate(-18px, 10px) rotate(-6deg) scale(.9); } }
+html.vt-run .rise { animation: none; }
 </style>
+<link rel="stylesheet" href="/static/airasia-motion.css?v={{ asset_ver('airasia-motion.css') }}">
+<script src="/static/airasia-motion.js?v={{ asset_ver('airasia-motion.js') }}"></script>
 </head>
 <body>
 <main>
-  <img class="logo" src="/static/airasia-tail-hd.png" alt="AirAsia">
-  <h1>AirAsia</h1>
-  <div class="sub">GROUND OPS</div>
+  <img class="logo rise" src="/static/airasia-tail-hd.png" alt="AirAsia">
+  <h1 class="rise d1">AirAsia</h1>
+  <div class="sub rise d2">GROUND OPS</div>
   <nav>
-    <a href="/asia-airlines">Flight Info</a>
-    <a href="/loadsheet">Weight &amp; Balance</a>
+    <a class="rise d3" href="/asia-airlines">Flight Info</a>
+    <a class="rise d4" href="/loadsheet">Weight &amp; Balance</a>
   </nav>
 </main>
 </body>

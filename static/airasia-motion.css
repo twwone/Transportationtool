@@ -1,0 +1,52 @@
+/* AA STAFF App 動畫（只在 App 內生效：html.aa-app，由 airasia-motion.js 依 User-Agent 加上） */
+
+/* ── 換頁轉場：iOS 風格推入／返回（View Transitions，iOS 18.2+） ── */
+@view-transition { navigation: auto; }
+html[data-vt]::view-transition-old(root),
+html[data-vt]::view-transition-new(root) {
+  animation-duration: .42s;
+  animation-timing-function: cubic-bezier(.32,.72,0,1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+html[data-vt=forward]::view-transition-old(root) { animation-name: aaOutLeft; }
+html[data-vt=forward]::view-transition-new(root) { animation-name: aaInRight; box-shadow: -10px 0 30px rgba(0,0,0,.14); }
+html[data-vt=back]::view-transition-old(root)    { animation-name: aaOutRight; z-index: 2; box-shadow: -10px 0 30px rgba(0,0,0,.14); }
+html[data-vt=back]::view-transition-new(root)    { animation-name: aaInLeft; }
+@keyframes aaInRight  { from { transform: translateX(100%); } }
+@keyframes aaOutLeft  { to   { transform: translateX(-30%); filter: brightness(.82); } }
+@keyframes aaOutRight { to   { transform: translateX(100%); } }
+@keyframes aaInLeft   { from { transform: translateX(-30%); filter: brightness(.82); } }
+
+/* 不支援 View Transitions 的舊系統：只做新頁進場 */
+html.aa-enter-forward body { animation: aaInRight .42s cubic-bezier(.32,.72,0,1) both !important; }
+html.aa-enter-back body    { animation: aaInLeft .42s cubic-bezier(.32,.72,0,1) both !important; }
+
+/* 有播轉場的頁面關掉原本的 pageIn（避免動畫疊加，也避免 body transform 讓 fixed 失效） */
+html.vt-run body { animation: none !important; }
+
+/* ── 所有按鈕：按下縮小回彈（:where 權重 0，頁面原本的 :active 樣式優先） ── */
+html.aa-app :where(button, a, [role=button], input[type=button], input[type=submit], select, summary) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s cubic-bezier(.32,.72,0,1), opacity .18s, filter .18s;
+}
+html.aa-app :where(button:active, a:active, [role=button]:active, input[type=button]:active, input[type=submit]:active, summary:active) {
+  transform: scale(.96);
+  transition-duration: .06s;
+}
+
+/* ── W&B 彈窗與數字鍵盤 ── */
+html.aa-app .img-modal-overlay.open,
+html.aa-app .chk-overlay.open { animation: aaFade .2s ease both; }
+html.aa-app .img-modal-overlay.open .img-modal,
+html.aa-app .chk-overlay.open .chk-box { animation: aaPop .32s cubic-bezier(.32,.72,0,1) both; }
+html.aa-app .kp { animation: aaPop .2s cubic-bezier(.32,.72,0,1) both; transform-origin: 50% 0; }
+html.aa-app .sync-sheet { animation: aaDrop .26s cubic-bezier(.32,.72,0,1) both; }
+@keyframes aaFade { from { opacity: 0; } }
+@keyframes aaPop  { from { opacity: 0; transform: scale(.92); } }
+@keyframes aaDrop { from { opacity: 0; transform: translateY(-8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-vt]::view-transition-old(root), html[data-vt]::view-transition-new(root) { animation: none; }
+  html.aa-app *, html.aa-app *::before, html.aa-app *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
