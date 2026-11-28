@@ -339,12 +339,66 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 .miniplayer-seek:active::-webkit-slider-thumb { transform:scale(1.2); }
 .miniplayer-seek:active::-moz-range-thumb { transform:scale(1.2); }
 .miniplayer-times { display:flex; justify-content:space-between; font-size:0.62rem; color:var(--sub); font-weight:600; margin-top:-3px; }
+
+/* ── AirAsia 白底紅字風格（對齊 AirAsiaOps App 首頁）：只覆寫外觀，刪掉這段即還原 ── */
+@media (prefers-color-scheme: light) {
+  :root { --bg:#ffffff; --accent:#E31B23; --accent-soft:rgba(227,27,35,0.08); }
+  .topbar { background: rgba(255,255,255,0.94); }
+  .time-block { background:#f6f6f8; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent:#ff4d55; --accent-soft:rgba(255,77,85,0.16); }
+}
+.topbar {
+  box-shadow: none; border-bottom: 1px solid var(--divider);
+  padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top) + 8px);
+}
+.topbar-logo { height: 24px; width: auto; flex-shrink: 0; display: block; }
+.topbar-title { color: var(--accent); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.refresh-btn { background: var(--accent); color: #fff; border-radius: 12px; padding: 8px 14px; font-weight: 700; }
+.announce-btn { background: var(--accent); color: #fff; border-radius: 12px; }
+.announce-btn.is-live::after { border-color: #fff; }
+
+.meta-bar { padding: 12px 16px 4px; }
+.meta-bar span:first-child { color: var(--accent); opacity: 0.7; font-weight: 700; letter-spacing: 3px; font-size: 0.68rem; }
+.day-label { color: var(--text); font-weight: 700; font-size: 0.8rem; }
+
+.list { padding: 10px 16px 0; }
+.card {
+  border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+  margin-bottom: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+}
+.card-pinned { border-color: var(--accent); box-shadow: inset 4px 0 0 0 var(--accent), 0 2px 12px rgba(227,27,35,0.10); }
+.badge-airline { background: var(--accent); color: #fff; border-radius: 8px; }
+.hero-flt { font-size: 1.4rem; font-weight: 900; letter-spacing: -0.02em; }
+.time-block { border-radius: 12px; }
+.time-label { color: var(--accent); opacity: 0.75; letter-spacing: 1.5px; }
+
+.detail-link {
+  width: 100%; justify-content: center; margin-top: 14px;
+  background: var(--accent); color: #fff; border-radius: 12px;
+  padding: 12px 0; font-size: 0.85rem; font-weight: 700;
+  transition: transform 0.15s, opacity 0.15s;
+}
+.detail-link:active { transform: scale(0.97); opacity: 0.85; }
+
+/* 電腦版：內容置中限寬 920、航班卡片兩欄、詳情面板改置中卡片 */
+@media (min-width: 768px) {
+  .topbar { padding-left: max(16px, calc((100% - 920px) / 2)); padding-right: max(16px, calc((100% - 920px) / 2)); }
+  .meta-bar, .day-nav, .sync-note { max-width: 920px; margin-left: auto; margin-right: auto; }
+  .list { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .list > * { margin-bottom: 0; }
+  .list > .empty-hint, .list > .err-hint { grid-column: 1 / -1; }
+  .detail-sheet { left: 50%; right: auto; bottom: 50%; width: 560px; max-height: 80vh; border-radius: 22px; transform: translate(-50%, calc(50% + 40px)); opacity: 0; transition: transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.2s; }
+  .detail-overlay.show .detail-sheet { transform: translate(-50%, 50%); opacity: 1; }
+}
 </style>
 </head>
 <body>
 
 <div class="topbar">
   <a href="/" class="back-btn"><i class="bi bi-chevron-left"></i> 返回</a>
+  <img class="topbar-logo" src="/static/airasia-tail.png" alt="AirAsia">
   <div class="topbar-title">亞洲航空航班資訊</div>
   <button class="announce-btn" id="announceBtn" onclick="openAnnounce()" title="廣播詞"><i class="bi bi-megaphone-fill"></i></button>
   <button class="refresh-btn" id="refreshBtn" onclick="loadFlights(true)">↻ 更新</button>
