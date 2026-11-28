@@ -3454,6 +3454,12 @@ def airasia_app_home():
     return render_template("airasia-app.html")
 
 
+@app.route("/flight-schedule")
+def airasia_flight_schedule():
+    """AA STAFF App：亞航各航班報到時間表（資料寫在模板的 FLIGHTS）"""
+    return render_template("airasia-flight-schedule.html")
+
+
 @app.route("/asia-airlines")
 def asia_airlines_page():
     return render_template("asia-airlines.html")
