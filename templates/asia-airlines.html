@@ -1141,5 +1141,10 @@ bcAudio.addEventListener('timeupdate', () => {
   syncEl.textContent = '釘選狀態跨裝置同步，每日自動清空';
 })();
 </script>
+<script>
+if (/AirAsiaOps/.test(navigator.userAgent)) {
+  document.querySelectorAll('.back-btn').forEach(a => a.setAttribute('href', '/airasia-app'));
+}
+</script>
 </body>
 </html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>AirAsia Ground Ops</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<style>
+:root { --red: #E31B23; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #fff; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  display: flex; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top) 32px env(safe-area-inset-bottom);
+  -webkit-user-select: none; user-select: none;
+}
+main { width: 100%; max-width: 300px; display: flex; flex-direction: column; align-items: center; }
+.logo { width: 96px; height: auto; margin-bottom: 18px; }
+h1 { color: var(--red); font-size: 48px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+.sub { color: var(--red); opacity: 0.7; font-size: 13px; font-weight: 600; letter-spacing: 4px; margin-top: 6px; }
+nav { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 48px; }
+nav a {
+  display: flex; align-items: center; justify-content: center; height: 58px;
+  background: var(--red); color: #fff; text-decoration: none;
+  font-size: 17px; font-weight: 600; border-radius: 16px;
+  transition: transform 0.12s, opacity 0.12s;
+}
+nav a:active { transform: scale(0.97); opacity: 0.85; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/static/airasia-tail-hd.png" alt="AirAsia">
+  <h1>AirAsia</h1>
+  <div class="sub">GROUND OPS</div>
+  <nav>
+    <a href="/asia-airlines">Flight Info</a>
+    <a href="/loadsheet">Weight &amp; Balance</a>
+  </nav>
+</main>
+</body>
+</html>

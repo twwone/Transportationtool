@@ -3448,6 +3448,12 @@ def _asiaair_fetch(date_str: str):
     return flights, True
 
 
+@app.route("/airasia-app")
+def airasia_app_home():
+    """亞航作業 iOS App 的首頁（App 只是殼，整個 UI 都在網頁，改了線上即時生效）"""
+    return render_template("airasia-app.html")
+
+
 @app.route("/asia-airlines")
 def asia_airlines_page():
     return render_template("asia-airlines.html")
