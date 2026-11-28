@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
 <style>
-:root { --red: #E31B23; --text: #1d1d1f; --sub: #8a8a8e; --line: rgba(0,0,0,0.07); --bg: #f6f6f8; }
+:root { --red: #E31B23; --text: #1d1d1f; --sub: #8a8a8e; --line: rgba(0,0,0,0.07); --bg: #f6f6f8; --amber: #b45309; --amber-bg: #fef3c7; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); }
 body {
@@ -25,41 +25,45 @@ body {
 }
 .back-btn { color: var(--red); font-weight: 700; font-size: 0.88rem; text-decoration: none; justify-self: start; }
 .topbar-title { color: var(--red); font-weight: 800; font-size: 1rem; letter-spacing: 0.01em; }
-main { max-width: 560px; margin: 0 auto; padding: 16px 14px 0; }
+main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 
-.today {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px; padding: 0 4px;
-  font-size: 0.8rem; font-weight: 600; color: var(--sub);
-}
-.today b { color: var(--red); font-weight: 800; }
+/* 日期切換 */
+.datebar { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.nav { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--red); color: #fff; font-size: 1.25rem; font-weight: 700; box-shadow: 0 4px 12px rgba(227,27,35,0.25); flex-shrink: 0; }
+.datebox { flex: 1; position: relative; text-align: center; }
+.date-main { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+.date-sub { font-size: 0.74rem; font-weight: 600; color: var(--sub); margin-top: 1px; }
+.datebox input { position: absolute; inset: 0; opacity: 0; width: 100%; }
+.meta { display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 12px; font-size: 0.72rem; color: var(--sub); font-weight: 600; }
+.today-btn { border: 1.5px solid var(--red); background: #fff; color: var(--red); font-weight: 700; font-size: 0.72rem; padding: 4px 12px; border-radius: 100px; }
+.today-btn[hidden] { display: none; }
 
-.card { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-.head {
-  display: flex; align-items: center; gap: 12px;
-  padding: 14px 16px; background: var(--red); color: #fff;
-}
-.head img { height: 26px; filter: brightness(0) invert(1); }
-.head-cols { flex: 1; display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; opacity: 0.92; }
-
-.row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 16px; border-top: 1px solid var(--line);
-  animation: rowIn .45s cubic-bezier(.32,.72,0,1) both;
-}
-.row:first-of-type { border-top: none; }
+/* 航班卡 */
+.fl { background: #fff; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); padding: 14px 16px; margin-bottom: 10px; animation: rowIn .45s cubic-bezier(.32,.72,0,1) both; }
 @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
-.flt { flex: 1; min-width: 0; }
-.code { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-.city { margin-top: 2px; font-size: 0.82rem; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.city span { color: var(--text); font-weight: 600; margin-right: 6px; }
-.times { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.t { display: flex; align-items: baseline; gap: 6px; transition: opacity .2s; }
-.t .hm { font-size: 1.3rem; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.t .days { font-size: 0.68rem; font-weight: 600; color: var(--red); }
-.t.off { opacity: 0.32; }
-.t.on .days { background: var(--red); color: #fff; padding: 1px 6px; border-radius: 6px; }
-.note { margin: 12px 4px 0; font-size: 0.72rem; color: var(--sub); line-height: 1.5; }
+.fl-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.al { font-size: 0.68rem; font-weight: 800; color: #fff; background: var(--red); padding: 2px 7px; border-radius: 6px; letter-spacing: 0.04em; }
+.codes { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.codes i { font-style: normal; color: var(--sub); font-weight: 600; margin: 0 4px; }
+.special { margin-left: auto; font-size: 0.66rem; font-weight: 800; color: var(--amber); background: var(--amber-bg); padding: 2px 8px; border-radius: 100px; letter-spacing: 0.03em; }
+.legs { display: grid; grid-template-columns: 1fr auto; row-gap: 6px; column-gap: 12px; align-items: baseline; }
+.leg-k { font-size: 0.64rem; font-weight: 800; color: var(--sub); letter-spacing: 0.06em; }
+.place { font-size: 0.92rem; }
+.place b { font-weight: 800; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.place .zh { font-weight: 700; margin-right: 5px; }
+.place .en { color: var(--sub); font-size: 0.82rem; }
+.tm { text-align: right; font-size: 0.82rem; color: var(--sub); font-weight: 600; white-space: nowrap; }
+.tm b { color: var(--text); font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.adj { font-size: 0.66rem; font-weight: 800; color: var(--red); margin-left: 2px; vertical-align: super; }
+.ci { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.ci-k { font-size: 0.68rem; font-weight: 800; color: var(--red); letter-spacing: 0.06em; }
+.ci-v { font-size: 1.45rem; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ci-v span { font-size: 1rem; color: var(--sub); margin: 0 6px; font-weight: 700; }
+.valid { margin-top: 6px; font-size: 0.68rem; color: var(--amber); font-weight: 700; }
+
+.empty { text-align: center; color: var(--sub); font-size: 0.88rem; padding: 40px 0; }
+.off { margin: 6px 4px 0; font-size: 0.74rem; color: var(--sub); line-height: 1.6; }
+.off b { color: var(--text); }
 </style>
 <link rel="stylesheet" href="/static/airasia-motion.css?v={{ asset_ver('airasia-motion.css') }}">
 <script src="/static/airasia-motion.js?v={{ asset_ver('airasia-motion.js') }}"></script>
@@ -71,51 +75,180 @@ main { max-width: 560px; margin: 0 auto; padding: 16px 14px 0; }
   <span></span>
 </div>
 <main>
-  <div class="today"><span>報到時間 CHECK-IN TIME</span><span>Today <b id="today"></b></span></div>
-  <div class="card">
-    <div class="head"><img src="/static/airasia-tail-hd.png" alt="AirAsia"><div class="head-cols"><span>航班 FLIGHT</span><span>CHECK-IN</span></div></div>
-    <div id="rows"></div>
+  <div class="datebar">
+    <button class="nav" id="prev" aria-label="Previous day">‹</button>
+    <label class="datebox">
+      <div class="date-main" id="date-main"></div>
+      <div class="date-sub" id="date-sub"></div>
+      <input type="date" id="picker" aria-label="Pick date">
+    </label>
+    <button class="nav" id="next" aria-label="Next day">›</button>
   </div>
-  <p class="note">標有星期的時間只在那幾天適用；今天適用的星期會以紅底標示，其他星期的時間淡化顯示。</p>
+  <div class="meta"><span>W26 · 25 OCT 26 – 27 MAR 27 · TPE</span><button class="today-btn" id="today-btn" hidden>Today</button></div>
+  <div id="list"></div>
+  <p class="off" id="off"></p>
 </main>
 <script>
-// 報到時間表（改時間只要改這裡）。days 留空 = 每天都用這個時間
+/* ── 資料來源：W26 Flight Information（20OCT'26 版），只取 AirAsia 系列（AK / FD / Z2）
+   每班 rows：[STA, STD, OPEN, CLOSE, 星期(1=Mon…7=Sun), 適用日期, 原表黃底=1]
+   適用日期：['YYYY-MM-DD', ...] 單日，或 [['起', '迄'], ...] 區間，可混用。
+   同一天同時符合多列時，取適用期間最短（最特定）的那列。 */
+const S = [['2026-10-25', '2027-03-27']]; // 整季
+const CITY = {
+  BKI: ['亞庇', 'Kota Kinabalu'], FUK: ['福岡', 'Fukuoka'], KUL: ['吉隆坡', 'Kuala Lumpur'],
+  KIX: ['大阪', 'Osaka'], DMK: ['曼谷', 'Bangkok'], OKA: ['沖繩', 'Okinawa'],
+  CNX: ['清邁', 'Chiang Mai'], CTS: ['札幌', 'Sapporo'], MNL: ['馬尼拉', 'Manila'],
+};
 const FLIGHTS = [
-  { code: 'FD 242',  zh: '札幌',   en: 'Sapporo',       times: [['04:45', 'Mon Wed Thu Sat'], ['03:25', 'Tue Fri Sun']] },
-  { code: 'AK 178',  zh: '大阪',   en: 'Osaka',         times: [['03:25', 'Mon'], ['06:50', 'Wed']] },
-  { code: 'Z2 125',  zh: '馬尼拉', en: 'Manila',        times: [['07:15']] },
-  { code: 'AK 1510', zh: '福岡',   en: 'Fukuoka',       times: [['09:15', 'Tue'], ['09:25']] },
-  { code: 'FD 230',  zh: '沖繩',   en: 'Okinawa',       times: [['10:55']] },
-  { code: 'AK 176',  zh: '大阪',   en: 'Osaka',         times: [['13:10']] },
-  { code: 'AK 179',  zh: '吉隆坡', en: 'Kuala Lumpur',  times: [['14:30', 'Mon'], ['15:45', 'Wed']] },
-  { code: 'FD 231',  zh: '曼谷',   en: 'Bangkok',       times: [['16:00']] },
-  { code: 'AK 1511', zh: '亞庇',   en: 'Kota Kinabalu', times: [['16:00']] },
-  { code: 'FD 243',  zh: '清邁',   en: 'Chiang Mai',    times: [['16:00']] },
-  { code: 'Z2 127',  zh: '馬尼拉', en: 'Manila',        times: [['17:55', 'Tue Thu Sat']] },
-  { code: 'AK 177',  zh: '吉隆坡', en: 'Kuala Lumpur',  times: [['22:00']] },
-  { code: 'Z2 129',  zh: '馬尼拉', en: 'Manila',        times: [['22:55']] },
+  { al: 'AK', arr: 'AK1510', dep: 'AK1510', from: 'BKI', to: 'FUK', rows: [
+    ['11:00', '12:00', '09:25', '11:00', '1347', [['2026-10-25', '2027-03-24']]],
+    ['10:55', '11:55', '09:25', '10:55', '2',    [['2026-10-27', '2026-11-17']], 1],
+    ['10:45', '11:45', '09:25', '10:45', '2',    [['2026-11-24', '2027-03-23']], 1],
+    ['10:55', '11:55', '09:25', '10:55', '56',   [['2026-10-30', '2027-03-27']]],
+    ['10:45', '11:45', '09:25', '10:45', '4',    ['2027-03-25'], 1],
+  ]},
+  { al: 'AK', arr: 'AK1511', dep: 'AK1511', from: 'FUK', to: 'BKI', rows: [
+    ['18:10', '19:10', '16:00', '18:10', '1567', S],
+    ['18:10', '19:20', '16:00', '18:20', '1',    ['2027-02-01'], 1],
+    ['18:10', '19:10', '16:00', '18:10', '2',    [['2026-10-27', '2026-11-17']], 1],
+    ['17:55', '18:55', '16:00', '17:55', '2',    [['2026-11-24', '2027-02-02']], 1],
+    ['18:30', '19:30', '16:00', '18:30', '2',    ['2027-02-09'], 1],
+    ['18:25', '19:30', '16:00', '18:30', '2',    [['2027-02-16', '2027-03-23']], 1],
+    ['18:10', '19:10', '16:00', '18:10', '3',    [['2026-10-26', '2027-01-27']], 1],
+    ['18:30', '19:30', '16:00', '18:30', '3',    [['2027-02-03', '2027-03-24']], 1],
+    ['18:30', '19:30', '16:00', '18:30', '4',    [['2026-10-29', '2027-01-21'], '2027-02-11', '2027-02-18', '2027-03-04', '2027-03-11', '2027-03-18'], 1],
+    ['18:25', '19:30', '16:00', '18:30', '4',    [['2027-01-28', '2027-02-04']], 1],
+    ['17:55', '18:55', '16:00', '17:55', '4',    ['2027-02-25', '2027-03-25'], 1],
+  ]},
+  { al: 'AK', arr: 'AK176', dep: 'AK176', from: 'KUL', to: 'KIX', rows: [
+    ['14:25', '15:40', '13:10', '14:40', '1234567', S],
+  ]},
+  { al: 'AK', arr: 'AK177', dep: 'AK177', from: 'KIX', to: 'KUL', rows: [
+    ['23:15', '00:30', '22:00', '23:30', '1234567', S],
+  ]},
+  { al: 'AK', arr: 'AK178', dep: 'AK178', from: 'KUL', to: 'KIX', rows: [
+    ['04:45', '05:55', '03:25', '04:55', '1', ['2026-10-26', ['2026-11-23', '2027-02-22']], 1],
+    ['08:20', '09:20', '06:50', '08:20', '3', ['2026-10-28', ['2026-11-25', '2027-02-24']], 1],
+    ['05:10', '06:10', '03:25', '05:10', '5', [['2026-11-27', '2027-02-26']], 1],
+  ]},
+  { al: 'AK', arr: 'AK179', dep: 'AK179', from: 'KIX', to: 'KUL', rows: [
+    ['15:45', '17:00', '14:30', '16:00', '1', ['2026-10-26', ['2026-11-23', '2027-02-22']], 1],
+    ['17:15', '18:30', '15:45', '17:30', '3', ['2026-10-28', ['2026-11-25', '2027-02-24']], 1],
+    ['17:00', '18:15', '15:45', '17:15', '5', ['2026-11-27', '2026-12-11', '2026-12-25', '2027-01-08', '2027-01-22', '2027-02-19'], 1],
+    ['17:05', '18:20', '15:45', '17:20', '5', ['2026-12-04', '2026-12-18', '2027-01-01', '2027-01-15', '2027-01-29', '2027-02-12', '2027-02-26'], 1],
+    ['19:00', '20:15', '16:00', '19:15', '5', ['2027-02-05'], 1],
+  ]},
+  { al: 'FD', arr: 'FD230', dep: 'FD230', from: 'DMK', to: 'OKA', rows: [
+    ['12:25', '13:25', '10:55', '12:25', '1',     S],
+    ['12:30', '13:30', '10:55', '12:30', '23467', S],
+    ['11:45', '12:45', '10:15', '11:45', '5',     ['2026-10-30', '2027-03-05'], 1],
+    ['12:30', '13:30', '10:55', '12:30', '5',     [['2026-11-06', '2027-01-29'], ['2027-03-12', '2027-03-26']], 1],
+    ['08:55', '09:55', '07:25', '08:55', '5',     [['2027-02-05', '2027-02-12']], 1],
+    ['11:55', '13:00', '10:30', '12:00', '5',     [['2027-02-19', '2027-02-26']], 1],
+  ]},
+  { al: 'FD', arr: 'FD231', dep: 'FD231', from: 'OKA', to: 'DMK', rows: [
+    ['17:35', '18:35', '16:00', '17:35', '146',  S],
+    ['17:40', '18:40', '16:00', '17:40', '2357', S],
+  ]},
+  { al: 'FD', arr: 'FD242', dep: 'FD242', from: 'CNX', to: 'CTS', rows: [
+    ['04:55', '05:55', '03:25', '04:55', '57',   [['2026-10-25', '2026-11-29']], 1],
+    ['04:55', '05:55', '03:25', '04:55', '257',  [['2026-12-01', '2027-03-27']], 1],
+    ['06:15', '07:15', '04:45', '06:15', '13',   [['2026-10-25', '2026-11-18']], 1],
+    ['06:15', '07:15', '04:45', '06:15', '146',  [['2026-11-21', '2026-11-30']], 1],
+    ['06:15', '07:15', '04:45', '06:15', '1346', [['2026-12-01', '2027-03-27']], 1],
+  ]},
+  { al: 'FD', arr: 'FD242', dep: 'FD243', from: 'CNX', to: 'CNX', rows: [
+    ['12:40', '13:40', '11:10', '12:40', '23', [['2026-11-24', '2026-11-25']], 1],
+  ]},
+  { al: 'FD', arr: 'FD243', dep: 'FD243', from: 'CTS', to: 'CNX', rows: [
+    ['17:55', '18:55', '16:00', '17:55', '1357',    [['2026-10-25', '2026-11-20']], 1],
+    ['17:55', '18:55', '16:00', '17:55', '14567',   [['2026-11-21', '2026-11-30']], 1],
+    ['17:55', '18:55', '16:00', '17:55', '1234567', [['2026-12-01', '2027-03-27']], 1],
+  ]},
+  { al: 'Z2', arr: 'Z2124', dep: 'Z2125', from: 'MNL', to: 'MNL', rows: [
+    ['09:05', '09:45', '07:15', '08:45', '1234567', S],
+  ]},
+  { al: 'Z2', arr: 'Z2126', dep: 'Z2127', from: 'MNL', to: 'MNL', rows: [
+    ['18:40', '20:25', '17:55', '19:25', '246', S],
+  ]},
+  { al: 'Z2', arr: 'Z2128', dep: 'Z2129', from: 'MNL', to: 'MNL', rows: [
+    ['00:00', '01:25', '22:55', '00:25', '1246',    [['2026-11-02', '2026-12-01']], 1],
+    ['00:00', '01:25', '22:55', '00:25', '1234567', [['2026-12-02', '2027-03-28']], 1],
+  ]},
 ];
 
-// 以台灣時間判斷今天星期幾
-const now = new Date(Date.now() + 8 * 3600e3);
-const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][now.getUTCDay()];
-document.getElementById('today').textContent = `${DOW} ${now.getUTCMonth() + 1}/${now.getUTCDate()}`;
+/* ── 日期工具（一律用台灣時間的日曆日） ── */
+const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAY = 86400e3;
+const iso = t => new Date(t).toISOString().slice(0, 10);
+const parse = s => Date.parse(s + 'T00:00:00Z');
+const todayISO = () => iso(Date.now() + 8 * 3600e3);
+const fmt = s => { const d = new Date(parse(s)); return `${String(d.getUTCDate()).padStart(2,'0')} ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; };
+const mins = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 
-document.getElementById('rows').innerHTML = FLIGHTS.map((f, i) => {
-  // 有標星期的時間：今天在清單內 → on；不在 → off。沒標星期的時間：同一班若今天已有對應的星期時間就淡化，否則照常
-  const hasTodayTagged = f.times.some(([, d]) => d && d.split(' ').includes(DOW));
-  const times = f.times.map(([hm, d]) => {
-    let cls = '';
-    if (d) cls = d.split(' ').includes(DOW) ? 'on' : 'off';
-    else if (hasTodayTagged) cls = 'off';
-    const days = d ? `<span class="days">${d.split(' ').join(', ')}</span>` : '';
-    return `<div class="t ${cls}"><span class="hm">${hm}</span>${days}</div>`;
-  }).join('');
-  return `<div class="row" style="animation-delay:${i * 0.025}s">
-    <div class="flt"><div class="code">${f.code}</div><div class="city"><span>${f.zh}</span>${f.en}</div></div>
-    <div class="times">${times}</div>
-  </div>`;
-}).join('');
+function span(when) { // 適用天數（越小越特定）
+  return when.reduce((n, w) => n + (Array.isArray(w) ? (parse(w[1]) - parse(w[0])) / DAY + 1 : 1), 0);
+}
+function inWhen(when, d) {
+  return when.some(w => Array.isArray(w) ? d >= w[0] && d <= w[1] : d === w);
+}
+function whenText(when) {
+  return when.map(w => Array.isArray(w) ? `${fmt(w[0])} – ${fmt(w[1])}` : fmt(w)).join(' · ');
+}
+
+function rowFor(f, d) {
+  const wd = String(new Date(parse(d)).getUTCDay() || 7);
+  const hits = f.rows.filter(r => r[4].includes(wd) && inWhen(r[5], d));
+  if (!hits.length) return null;
+  return hits.sort((a, b) => span(a[5]) - span(b[5]))[0];
+}
+
+/* ── 畫面 ── */
+let cur = todayISO();
+const $ = id => document.getElementById(id);
+const place = c => `<div class="place"><b>${c}</b><span class="zh">${CITY[c][0]}</span><span class="en">${CITY[c][1]}</span></div>`;
+
+function render() {
+  const dt = new Date(parse(cur));
+  $('date-main').textContent = fmt(cur);
+  $('date-sub').textContent = DOW[dt.getUTCDay()] + (cur === todayISO() ? ' · Today' : '');
+  $('picker').value = cur;
+  $('today-btn').hidden = cur === todayISO();
+
+  const on = [], off = [];
+  for (const f of FLIGHTS) {
+    const r = rowFor(f, cur);
+    r ? on.push([f, r]) : off.push(f);
+  }
+  on.sort((a, b) => mins(a[1][0]) - mins(b[1][0]));
+
+  $('list').innerHTML = on.length ? on.map(([f, r], i) => {
+    const [sta, std, open, close, , when, yellow] = r;
+    const stdNext = mins(std) < mins(sta) ? '<span class="adj">+1</span>' : '';
+    const openPrev = mins(open) > mins(sta) ? '<span class="adj">-1</span>' : '';
+    const sp = !!yellow; // 原表黃底（特殊日期／臨時異動）才標 SPECIAL
+    return `<div class="fl" style="animation-delay:${i * 0.03}s">
+      <div class="fl-head"><span class="al">${f.al}</span><span class="codes">${f.arr}${f.dep !== f.arr ? `<i>/</i>${f.dep}` : ''}</span>${sp ? '<span class="special">SPECIAL</span>' : ''}</div>
+      <div class="legs">
+        <div><div class="leg-k">FROM</div>${place(f.from)}</div><div class="tm">STA<b>${sta}</b></div>
+        <div><div class="leg-k">TO</div>${place(f.to)}</div><div class="tm">STD<b>${std}</b>${stdNext}</div>
+      </div>
+      <div class="ci"><span class="ci-k">CHECK-IN</span><span class="ci-v">${open}${openPrev}<span>–</span>${close}</span></div>
+      ${sp ? `<div class="valid">Valid: ${whenText(when)}</div>` : ''}
+    </div>`;
+  }).join('') : '<div class="empty">No AirAsia flights on this date.<br>Schedule covers 25 OCT 26 – 27 MAR 27.</div>';
+
+  const offCodes = [...new Set(off.map(f => f.arr === f.dep ? f.arr : `${f.arr}/${f.dep}`))];
+  $('off').innerHTML = on.length && offCodes.length ? `<b>Not operating:</b> ${offCodes.join(', ')}` : '';
+}
+
+const shift = n => { cur = iso(parse(cur) + n * DAY); render(); };
+$('prev').onclick = () => shift(-1);
+$('next').onclick = () => shift(1);
+$('today-btn').onclick = () => { cur = todayISO(); render(); };
+$('picker').onchange = e => { if (e.target.value) { cur = e.target.value; render(); } };
+render();
 </script>
 </body>
 </html>
