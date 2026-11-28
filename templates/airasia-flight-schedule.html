@@ -61,6 +61,16 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 .ci-v span { font-size: 1rem; color: var(--sub); margin: 0 6px; font-weight: 700; }
 .valid { margin-top: 6px; font-size: 0.68rem; color: var(--amber); font-weight: 700; }
 
+.fl { scroll-margin-top: calc(max(14px, env(safe-area-inset-top) + 10px) + 64px); transition: opacity .3s, box-shadow .3s; }
+.fl.past { opacity: 0.42; }
+.fl.next { box-shadow: 0 0 0 2px var(--red), 0 6px 18px rgba(227,27,35,0.18); }
+.fl-head .tag { margin-left: auto; font-size: 0.66rem; font-weight: 800; padding: 2px 8px; border-radius: 100px; letter-spacing: 0.03em; }
+.fl-head .tag:not([hidden]) ~ .special { margin-left: 0; }
+.tag.t-next { color: #fff; background: var(--red); }
+.tag.t-past { color: var(--sub); background: #eee; }
+.status { margin: -2px 0 10px; font-size: 0.74rem; font-weight: 700; color: var(--red); }
+.status:empty { display: none; }
+
 .empty { text-align: center; color: var(--sub); font-size: 0.88rem; padding: 40px 0; }
 .off { margin: 6px 4px 0; font-size: 0.74rem; color: var(--sub); line-height: 1.6; }
 .off b { color: var(--text); }
@@ -228,8 +238,12 @@ function render() {
     const stdNext = mins(std) < mins(sta) ? '<span class="adj">+1</span>' : '';
     const openPrev = mins(open) > mins(sta) ? '<span class="adj">-1</span>' : '';
     const sp = !!yellow; // 原表黃底（特殊日期／臨時異動）才標 SPECIAL
-    return `<div class="fl" style="animation-delay:${i * 0.03}s">
-      <div class="fl-head"><span class="al">${f.al}</span><span class="codes">${f.arr}${f.dep !== f.arr ? `<i>/</i>${f.dep}` : ''}</span>${sp ? '<span class="special">SPECIAL</span>' : ''}</div>
+    // 報到開關櫃換算成「當天 00:00 起算的分鐘」，-1 表示前一天開櫃
+    const openAbs = mins(open) - (openPrev ? 1440 : 0);
+    let closeAbs = mins(close); if (closeAbs < openAbs) closeAbs += 1440;
+    return `<div class="fl" style="animation-delay:${i * 0.03}s" data-open="${openAbs}" data-close="${closeAbs}">
+      <div class="fl-head"><span class="al">${f.al}</span><span class="codes">${f.arr}${f.dep !== f.arr ? `<i>/</i>${f.dep}` : ''}</span><span class="tag" hidden></span>${sp ? '<span class="special">SPECIAL</span>' : ''}</div>
+      <div class="status"></div>
       <div class="legs">
         <div><div class="leg-k">FROM</div>${place(f.from)}</div><div class="tm">STA<b>${sta}</b></div>
         <div><div class="leg-k">TO</div>${place(f.to)}</div><div class="tm">STD<b>${std}</b>${stdNext}</div>
@@ -241,14 +255,44 @@ function render() {
 
   const offCodes = [...new Set(off.map(f => f.arr === f.dep ? f.arr : `${f.arr}/${f.dep}`))];
   $('off').innerHTML = on.length && offCodes.length ? `<b>Not operating:</b> ${offCodes.join(', ')}` : '';
+  markNow();
 }
+
+/* ── 今天：標出下一班、已關櫃變淡（每 30 秒更新，不重畫列表） ── */
+const nowMin = () => { const t = new Date(Date.now() + 8 * 3600e3); return t.getUTCHours() * 60 + t.getUTCMinutes(); };
+const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
+function markNow(scroll) {
+  const cards = [...document.querySelectorAll('#list .fl')];
+  const isToday = cur === todayISO(), now = nowMin();
+  let next = null;
+  if (isToday) for (const c of cards) {
+    if (+c.dataset.close > now && (!next || +c.dataset.close < +next.dataset.close)) next = c;
+  }
+  for (const c of cards) {
+    const open = +c.dataset.open, close = +c.dataset.close;
+    const past = isToday && close <= now, isNext = c === next;
+    c.classList.toggle('past', past);
+    c.classList.toggle('next', isNext);
+    const tag = c.querySelector('.tag');
+    tag.hidden = !(past || isNext);
+    tag.className = 'tag ' + (isNext ? 't-next' : 't-past');
+    tag.textContent = isNext ? 'NEXT' : 'CLOSED';
+    c.querySelector('.status').textContent = !isNext ? ''
+      : now < open ? `Check-in opens in ${dur(open - now)}`
+      : `Check-in open · closes in ${dur(close - now)}`;
+  }
+  if (scroll && next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+setInterval(() => { if (!document.hidden) markNow(); }, 30e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) markNow(); });
 
 const shift = n => { cur = iso(parse(cur) + n * DAY); render(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
-$('today-btn').onclick = () => { cur = todayISO(); render(); };
+$('today-btn').onclick = () => { cur = todayISO(); render(); setTimeout(() => markNow(true), 350); };
 $('picker').onchange = e => { if (e.target.value) { cur = e.target.value; render(); } };
 render();
+setTimeout(() => markNow(true), 500); // 等進場動畫跑完再捲到下一班
 </script>
 </body>
 </html>

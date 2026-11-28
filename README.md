@@ -38,6 +38,7 @@ iOS App「AA STAFF」（repo [AirAsiaOps](https://github.com/twwone/AirAsiaOps)�
   - 以「某一天」呈現：預設台灣時間今天，可前後切換或點日期選；列出當天實際有飛的班次，依 STA 排序
   - 每班卡片：進出航班號、FROM／TO（機場代碼＋中英文地名）、STA／STD（隔天起飛標 +1）、CHECK-IN 開關櫃時間（前一天開櫃標 -1）
   - 同一天符合多列時取適用期間最短的那列（特殊日期蓋過一般時刻）；原表黃底的列標 SPECIAL 並顯示適用期間；最下面列出當天沒飛的班次
+  - 看今天時依台灣時間標出下一班（紅框＋NEXT，顯示「Check-in opens in …」或「Check-in open · closes in …」），已關櫃的班次標 CLOSED 並變淡；開頁或按 Today 自動捲到下一班，每 30 秒與切回前景時更新（不重畫列表）。前一天開櫃（-1）與跨午夜關櫃都換算進去
   - 地名中英文，其他全英文；換季時換掉 `FLIGHTS` 與頁面上的季別文字
 - **共用頁面**：/asia-airlines、/loadsheet、/schedule 在交通助理和 App 裡是同一頁、同一份資料；App 裡打開時：
   - 返回鍵（`.back-btn`、班表的 `.back-link`）改連 /airasia-app，班表的返回文字改「‹ Home」
