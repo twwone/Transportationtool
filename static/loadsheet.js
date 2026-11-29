@@ -1156,9 +1156,13 @@ function applyCargoParse(mode) {
     : lines.map(l => ({ hold: '', pcs: l.pcs ?? '', kg: l.kg ?? '', loaded: '' }));
   renderCargoRows(vals);
   onSpecialChange();
-  document.querySelectorAll('.ldm-cargo-btns .ldm-apply-btn, #cargoFillBtn').forEach(b => { b.disabled = true; });
+  // 按過可以再按（例如手動改亂了想重填）；文字提示 2.5 秒後還原
   const btn = document.getElementById('cargoFillBtn');
-  if (btn) btn.textContent = mode === 'nil' ? 'Cleared — check Cargo below' : 'Filled — select a hold for each cargo below';
+  if (!btn) return;
+  btn.dataset.label = btn.dataset.label || btn.textContent;
+  btn.textContent = mode === 'nil' ? 'Cleared — check Cargo below' : 'Filled — select a hold for each cargo below';
+  clearTimeout(btn._t);
+  btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; }, 2500);
 }
 
 function applyLdmParse() {

@@ -183,7 +183,6 @@ input::placeholder { color:#6f7276; }
 
 /* 白色按鈕：CLEAR / COMPUTE / 套用 / 收起 */
 .ldm-apply-btn { width:100%; margin-top:10px; padding:10px; font-size:0.82rem; letter-spacing:0.03em; }
-.ldm-apply-btn:disabled { opacity:0.55; }
 .ldm-cargo-head { margin-top:14px; padding-top:12px; border-top:1px solid #555; }
 .ldm-parse-sub { font-size:0.68rem; color:var(--sub); margin-top:2px; }
 .ldm-parse-sub.warn { color:#ffb347; font-weight:700; }
