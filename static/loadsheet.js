@@ -1469,3 +1469,101 @@ setSyncId(_initSyncId);
 _pulling = true;
 loadState();
 pullState();
+
+/* ── 手機版（<768px）頂部分頁＋摘要列：只切換顯示，不碰任何計算 ── */
+const LS_MQ = matchMedia('(max-width:767px)');
+const LS_TABS = ['ldm', 'load', 'bags', 'result'];
+function lsTab(t, keepScroll) {
+  if (!LS_TABS.includes(t)) return;
+  document.documentElement.dataset.lstab = t;
+  document.querySelectorAll('.ls-tabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === t);
+    if (b.dataset.tab === t) b.classList.remove('dot');
+  });
+  try { sessionStorage.setItem('ls_tab', t); } catch (e) {}
+  if (!keepScroll && LS_MQ.matches) window.scrollTo(0, 0);
+}
+function lsGo(t) { if (LS_MQ.matches) lsTab(t); }
+function lsDot(t, on) {
+  const b = document.querySelector(`.ls-tabs button[data-tab="${t}"]`);
+  if (b) b.classList.toggle('dot', !!on && document.documentElement.dataset.lstab !== t);
+}
+function lsTabOf(el) { const w = el && el.closest('.ls-cols [data-tab]'); return w ? w.dataset.tab : ''; }
+function lsSetSum(id, text, cls) { const b = document.getElementById(id); b.textContent = text; b.className = cls || ''; }
+function lsUpdateSum() {
+  const act = document.querySelector('#ldmFlightList .ldm-flight-item.active');
+  lsSetSum('sumFlight', act ? act.dataset.flight : '—', act ? '' : 'nil');
+  lsSetSum('sumType', curAc);
+  const pcs = v('totalPcs');
+  lsSetSum('sumBags', pcs ? String(pcs) : '—', pcs ? '' : 'nil');
+  const rv = document.getElementById('remainVal').textContent.trim();
+  const ok = /✓/.test(rv);
+  lsSetSum('sumRemain', rv === '—' || !rv ? '—' : ok ? '0 ✓' : rv.replace(/\s*PCS/, ''), rv === '—' || !rv ? 'nil' : ok ? 'ok' : 'warn');
+}
+/* 選完航班：列表收成一行（複製選中那列，FR24 狀態更新時跟著同步） */
+function lsSyncPicked() {
+  const card = document.getElementById('ldmCard');
+  const act = document.querySelector('#ldmFlightList .ldm-flight-item.active');
+  if (!act) { card.classList.remove('picked'); return; }
+  document.getElementById('ldmPicked').innerHTML =
+    `<div class="${act.className}">${act.innerHTML}</div><span class="ldm-picked-hint">TAP TO CHANGE FLIGHT</span>`;
+}
+function ldmUnpick() { document.getElementById('ldmCard').classList.remove('picked'); }
+new MutationObserver(() => {
+  if (document.getElementById('ldmCard').classList.contains('picked')) lsSyncPicked();
+  lsUpdateSum();
+}).observe(document.getElementById('ldmFlightList'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+
+/* 掛到既有流程（包一層，原函式不動） */
+(function () {
+  const wrap = (name, after, before) => {
+    const orig = window[name];
+    window[name] = function () {
+      if (before) before.apply(this, arguments);
+      const r = orig.apply(this, arguments);
+      if (r && typeof r.then === 'function') return r.then(x => { after && after.apply(this, arguments); return x; });
+      after && after.apply(this, arguments);
+      return r;
+    };
+  };
+  wrap('selectLdmFlight', () => {}, () => {
+    // 先收起列表（選中狀態在原函式第一行就設好）
+    setTimeout(() => { document.getElementById('ldmCard').classList.add('picked'); lsSyncPicked(); lsUpdateSum(); }, 0);
+  });
+  wrap('closeLdm', () => { ldmUnpick(); lsUpdateSum(); });
+  wrap('renderResult', lsUpdateSum);
+  wrap('onBagsInput', lsUpdateSum);
+  wrap('applyLdmParse', () => { lsUpdateSum(); lsGo('load'); });
+  wrap('applyCargoParse', () => lsGo('load'));
+  // AI 結果出來：LOAD 分頁亮紅點提醒可以套用
+  wrap('renderLdmParse', () => {
+    const d = _ldmParsed && _ldmParsed.data;
+    if (d && (LDM_ITEMS.some(it => d[it.key]) || (d.cargo && !d.cargo.nil))) lsDot('load', true);
+  });
+  // 按 COMPUTE 算完才跳 RESULT（有錯時跳出檢查框，不跳）
+  wrap('onComputeClick', () => { if (!document.getElementById('chkOverlay').classList.contains('open')) lsGo('result'); });
+  wrap('chkComputeAnyway', () => lsGo('result'));
+  // 檢查框：有錯的分頁亮紅點；按 FIX 先切到第一個錯誤所在的分頁再捲過去
+  wrap('chkMark', () => {
+    const tabs = new Set([...document.querySelectorAll('.invalid')].map(lsTabOf));
+    ['load', 'bags'].forEach(t => lsDot(t, tabs.has(t)));
+  });
+  wrap('chkFix', null, () => { const first = document.querySelector('.invalid'); if (first) lsGo(lsTabOf(first)); });
+})();
+document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => setTimeout(lsUpdateSum, 0)));
+
+/* 摘要列固定在標題列下方：標題高度含瀏海安全區，量實際高度 */
+function lsHeaderH() {
+  const h = document.querySelector('.header');
+  if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px');
+}
+// 同步碼面板展開時標題會變高，用 ResizeObserver 跟著調整
+if (window.ResizeObserver && document.querySelector('.header')) new ResizeObserver(lsHeaderH).observe(document.querySelector('.header'));
+window.addEventListener('resize', lsHeaderH);
+lsHeaderH();
+(function () {
+  let t = 'ldm';
+  try { t = sessionStorage.getItem('ls_tab') || 'ldm'; } catch (e) {}
+  lsTab(t, true);
+  lsUpdateSum();
+})();
