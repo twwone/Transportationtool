@@ -1086,14 +1086,15 @@ function renderLdmParse() {
       ? `<div class="ldm-parse-empty">Aircraft type not found in the LDM — select A320 / A321 above manually (holds checked against ${curAc}).</div>`
       : '');
 
+  const cargo = cargoParseHtml(data.cargo);
   if (!data.ldm_found) {
-    box.innerHTML = head + '<div class="ldm-parse-empty">No LDM found in the attachments — it may not be uploaded yet. Check the images below.</div>';
+    box.innerHTML = head + '<div class="ldm-parse-empty">No LDM found in the attachments — it may not be uploaded yet. Check the images below.</div>' + cargo;
     return;
   }
   if (!found.length) {
     /* 沒有續程項目也要能一鍵清掉上一班留下的特殊項目 */
     box.innerHTML = head + '<div class="ldm-parse-empty">No onward load in the LDM (TPE may be the final stop).</div>' +
-      `<button class="ldm-apply-btn" onclick="applyLdmParse()">Clear Crew / Toolbox / Transit / Garbage${ldmAc ? ' (switch to ' + ldmAc + ')' : ''}</button>`;
+      `<button class="ldm-apply-btn" id="ldmApplyBtn" onclick="applyLdmParse()">Clear Crew / Toolbox / Transit / Garbage${ldmAc ? ' (switch to ' + ldmAc + ')' : ''}</button>` + cargo;
     return;
   }
   const validHolds = AC[ac] ? AC[ac].holds.map(h => h.id) : [];
@@ -1110,7 +1111,54 @@ function renderLdmParse() {
     </div>`;
   }).join('');
   box.innerHTML = head + rows +
-    `<button class="ldm-apply-btn" onclick="applyLdmParse()">Apply to Special Load (${ldmAc ? 'switch to ' + ldmAc + ', ' : ''}replaces current items)</button>`;
+    `<button class="ldm-apply-btn" id="ldmApplyBtn" onclick="applyLdmParse()">Apply to Special Load (${ldmAc ? 'switch to ' + ldmAc + ', ' : ''}replaces current items)</button>` + cargo;
+}
+
+/* ── 出口貨單：AI 讀 Notion 附件裡的 CARGO MANIFEST，一鍵填進 Cargo 1、2、3…（貨單沒有艙位，艙位自己選） ── */
+function cargoParseLines(c) {
+  if (!c || c.nil) return [];
+  if (c.lines.length) return c.lines;
+  return c.total ? [{ awb: '', pcs: c.total.pcs, kg: c.total.kg, desc: 'TOTAL', dest: '' }] : [];
+}
+function cargoSum(lines) {
+  const r1 = n => Math.round(n * 10) / 10;
+  return { pcs: r1(lines.reduce((n, l) => n + (l.pcs || 0), 0)), kg: r1(lines.reduce((n, l) => n + (l.kg || 0), 0)) };
+}
+function cargoParseHtml(c) {
+  const title = '<div class="ldm-parse-head ldm-cargo-head"><span class="ldm-parse-title">AI CARGO MANIFEST</span></div>';
+  if (!c) return title + '<div class="ldm-parse-empty">No outbound cargo manifest found in the attachments.</div>';
+  if (c.nil) return title + '<div class="ldm-parse-empty">Manifest says NIL.</div>' +
+    (c.quote ? `<div class="ldm-parse-quote">Source: ${escHtml(c.quote)}</div>` : '') +
+    `<button class="ldm-apply-btn" id="cargoFillBtn" onclick="applyCargoParse('nil')">Clear Cargo (NIL)</button>`;
+  const lines = cargoParseLines(c), sum = cargoSum(lines);
+  const nums = l => [l.pcs != null ? l.pcs + ' pcs' : 'pcs n/a', l.kg != null ? l.kg + ' KG' : 'kg n/a'].join(' / ');
+  const rows = lines.map((l, i) => `<div class="ldm-parse-row">
+      <div class="ldm-parse-main"><span>${i + 1}. ${escHtml(l.awb || l.desc || 'Cargo')}${l.dest ? ' → ' + escHtml(l.dest) : ''}</span><span>${nums(l)}</span></div>
+      ${l.awb && l.desc ? `<div class="ldm-parse-sub">${escHtml(l.desc)}</div>` : ''}
+    </div>`).join('');
+  // 逐筆加總跟貨單總計對不上時提醒（AI 可能漏抄一行）
+  const t = c.total;
+  const mismatch = t && c.lines.length && ((t.pcs != null && t.pcs !== sum.pcs) || (t.kg != null && Math.abs(t.kg - sum.kg) > 0.5));
+  const totalRow = `<div class="ldm-parse-row ldm-cargo-total"><div class="ldm-parse-main"><span>TOTAL</span><span>${sum.pcs} pcs / ${sum.kg} KG</span></div>
+      ${mismatch ? `<div class="ldm-parse-sub warn">Manifest total says ${t.pcs ?? '?'} pcs / ${t.kg ?? '?'} KG — please check</div>` : ''}</div>`;
+  return title + rows + totalRow +
+    (c.quote ? `<div class="ldm-parse-quote">Source: ${escHtml(c.quote)}</div>` : '') +
+    `<div class="ldm-cargo-btns">
+      <button class="ldm-apply-btn" id="cargoFillBtn" onclick="applyCargoParse('each')">Fill Cargo (${lines.length} ${lines.length > 1 ? 'entries' : 'entry'})</button>
+      ${lines.length > 1 ? `<button class="ldm-apply-btn ldm-apply-alt" onclick="applyCargoParse('total')">Fill as 1 total</button>` : ''}
+    </div>`;
+}
+function applyCargoParse(mode) {
+  if (!_ldmParsed || !_ldmParsed.data.cargo) return;
+  const lines = cargoParseLines(_ldmParsed.data.cargo);
+  const vals = mode === 'nil' ? [{}]
+    : mode === 'total' ? [(s => ({ hold: '', pcs: s.pcs || '', kg: s.kg || '', loaded: '' }))(cargoSum(lines))]
+    : lines.map(l => ({ hold: '', pcs: l.pcs ?? '', kg: l.kg ?? '', loaded: '' }));
+  renderCargoRows(vals);
+  onSpecialChange();
+  document.querySelectorAll('.ldm-cargo-btns .ldm-apply-btn, #cargoFillBtn').forEach(b => { b.disabled = true; });
+  const btn = document.getElementById('cargoFillBtn');
+  if (btn) btn.textContent = mode === 'nil' ? 'Cleared — check Cargo below' : 'Filled — select a hold for each cargo below';
 }
 
 function applyLdmParse() {
@@ -1132,7 +1180,7 @@ function applyLdmParse() {
   onSpecialChange();
   /* 換機型後舊的分配含有新機型沒有的艙位（例如 A321 HOLD2），要跟手動切換一樣重算 */
   if (acChanged) { calcDistribution(); chkHoldsAfterAcChange(); }
-  const btn = document.querySelector('.ldm-apply-btn');
+  const btn = document.getElementById('ldmApplyBtn');
   if (btn) btn.textContent = 'Applied — please check Special Load below';
 }
 

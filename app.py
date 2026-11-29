@@ -1210,7 +1210,15 @@ _LOADSHEET_PARSE_PROMPT = (
     "裡的機號 reg（去掉連字號）與座位總數 seats（Y180 → 180；C12Y168 → 180）；"
     "若原文直接寫了 A320 或 A321（含 A320N、A321N、A21N）就填 type，沒寫就回 null，不要推算；quote 照抄那一行。"
     "找不到就整個 aircraft 回 null。格式："
-    '"aircraft":{"reg":"HSBBX","seats":180,"type":null,"quote":"FD230/24.HSBBX.Y180.2/4"}'
+    '"aircraft":{"reg":"HSBBX","seats":180,"type":null,"quote":"FD230/24.HSBBX.Y180.2/4"}\n'
+    "另外請找貨單（CARGO MANIFEST／AIRWAY BILL 清單），回傳 cargo：只算「在 TPE 裝上這班飛機、往下一站」的出口貨；"
+    "裝卸站寫明在 TPE 卸下（POINT OF UNLOADING: TPE、目的地 TPE）的進口貨單不要算。"
+    "每一筆提單（AWB）一行：awb 提單號碼、pcs 件數、kg 重量、desc 品名（簡短，原文沒有就空字串）、dest 目的地代碼；"
+    "照原文數字，不要推算；同一張提單分成多行時合併。total 是貨單底部的總件數／總重量（沒寫就回 null）。"
+    "quote 照抄貨單的航班行與總計行。找不到出口貨單就整個 cargo 回 null；貨單寫 NIL 就回 "
+    '{"nil":true}。格式：'
+    '"cargo":{"lines":[{"awb":"618-12345675","pcs":3,"kg":45.5,"desc":"GARMENTS","dest":"KUL"}],'
+    '"total":{"pcs":3,"kg":45.5},"quote":"AK177/30NOV TPE-KUL\\nTOTAL 3 PCS 45.5 KG"}'
 )
 
 
@@ -1242,6 +1250,40 @@ def _loadsheet_clean_aircraft(raw) -> "dict | None":
     return {"reg": reg, "seats": seats, "type": ac, "quote": quote}
 
 _LOADSHEET_ITEMS = ("crew", "toolbox", "transit", "trash")
+
+
+def _ls_num(x):
+    try:
+        n = float(str(x).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    if n <= 0:
+        return None
+    return int(n) if n.is_integer() else round(n, 1)
+
+
+def _loadsheet_clean_cargo(raw) -> "dict | None":
+    """出口貨單：每張提單一行（件數／重量），貨單沒寫艙位，艙位留給人選。"""
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("nil"):
+        return {"nil": True, "lines": [], "total": None, "quote": str(raw.get("quote") or "").strip()[:400]}
+    lines = []
+    for x in (raw.get("lines") or [])[:20]:
+        if not isinstance(x, dict):
+            continue
+        pcs, kg = _ls_num(x.get("pcs")), _ls_num(x.get("kg"))
+        if pcs is None and kg is None:
+            continue
+        lines.append({"awb": str(x.get("awb") or "").strip()[:20], "pcs": pcs, "kg": kg,
+                      "desc": str(x.get("desc") or "").strip()[:40], "dest": str(x.get("dest") or "").strip().upper()[:3]})
+    t = raw.get("total") if isinstance(raw.get("total"), dict) else {}
+    total = {"pcs": _ls_num(t.get("pcs")), "kg": _ls_num(t.get("kg"))}
+    if total["pcs"] is None and total["kg"] is None:
+        total = None
+    if not lines and not total:
+        return None
+    return {"nil": False, "lines": lines, "total": total, "quote": str(raw.get("quote") or "").strip()[:400]}
 
 
 def _loadsheet_clean_item(raw) -> "dict | None":
@@ -1276,7 +1318,7 @@ def _loadsheet_parse(notion_id: str):
     if not items:
         return {"ldm_found": False}, None
 
-    cache_key = f"loadsheet:parse:v10:{notion_id}:{_asiaair_content_sig(items)}"
+    cache_key = f"loadsheet:parse:v11:{notion_id}:{_asiaair_content_sig(items)}"
     cached = _kv_get(cache_key)
     if isinstance(cached, dict) and "ldm_found" in cached:
         return cached, None
@@ -1317,6 +1359,7 @@ def _loadsheet_parse(notion_id: str):
         "ldm_found": bool(raw.get("ldm_found")),
         "onward":    str(raw.get("onward") or "").upper()[:3],
         "aircraft":  _loadsheet_clean_aircraft(raw.get("aircraft")),
+        "cargo":     _loadsheet_clean_cargo(raw.get("cargo")),
     }
     for key in _LOADSHEET_ITEMS:
         result[key] = _loadsheet_clean_item(raw.get(key))
