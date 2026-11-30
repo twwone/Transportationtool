@@ -1187,12 +1187,13 @@ _LOADSHEET_PARSE_PROMPT = (
     "其中可能有 LDM 裝載電報，也可能只有維修通知、旅客交接、聊天截圖等無關內容。\n"
     "請只看 LDM（或同一封信裡的裝載說明），找出「飛機在 TPE 落地後仍留在機上、要繼續飛往下一站」的項目：\n"
     "- crew：組員行李（CREW BAG / CREW BGE），例如 'CREW BAG: 6/61 KGS @ HOLD.5'、'05 PCS CREW BGE LDD AT H3'\n"
+    "- rush：Rush bag 急件行李（RUSH BAG / RUSH BGE / RUSH，前一班漏裝補運的行李），寫法跟組員行李類似，例如 'RUSH BAG: 3/45 KGS @ HOLD.5'、'02 PCS RUSH BGE LDD AT H4'；跟 crew 分開回報，不要合併\n"
     "- toolbox：工具箱（TOOL BOX / TOOLBOX），常常只寫重量，例如 'TOOL BOX 25 KGS'，也要回報\n"
     "- transit：往下一站的旅客轉機／過境行李（PASSENGER BAG TRANSIT、JOINING BGE、TRANSIT BAG、FLY THRU 的行李）\n"
     "- trash：垃圾（GRBS / GARBAGE）\n"
     "規則：\n"
-    "1. 只回報留機往下一站的項目；在 TPE 卸下的行李、貨物不要算。如果 TPE 是終點站，四項都回 null。"
-    "組員行李和工具箱只要出現在 LDM 的貨艙分配（例如 'H.5 = BAG 63 KGS,CREW BAG 6 PCS,TOOL BOX 25 KGS'）或 SI，"
+    "1. 只回報留機往下一站的項目；在 TPE 卸下的行李、貨物不要算。如果 TPE 是終點站，五項都回 null。"
+    "組員行李、Rush bag 和工具箱只要出現在 LDM 的貨艙分配（例如 'H.5 = BAG 63 KGS,CREW BAG 6 PCS,TOOL BOX 25 KGS'）或 SI，"
     "且沒寫在 TPE 卸下（OFFLOAD），就視為留機。\n"
     "2. 件數 pcs、重量 kg 要照原文數字；同一項在不同段落分別寫了件數和重量時要合併成一筆。"
     "例如下一站段落寫 '-BGE PW : 1PCS/13KGS'、最後寫 '01 PCS JOINING BGE LDD AT H3'，轉機行李就是 1 件 13 KG、HOLD3。"
@@ -1203,6 +1204,7 @@ _LOADSHEET_PARSE_PROMPT = (
     "嚴格以 JSON 回傳，不得輸出其他內容，格式：\n"
     '{"ldm_found":true,"onward":"OKA",'
     '"crew":{"pcs":6,"kg":61,"hold":"HOLD5","quote":"CREW BAG: 6/61 KGS @ HOLD.5"},'
+    '"rush":null,'
     '"toolbox":{"pcs":null,"kg":25,"hold":"HOLD5","quote":"TOOL BOX 25 KGS"},'
     '"transit":null,"trash":null}\n'
     "ldm_found：內容裡有沒有 LDM 或裝載說明；onward：下一站機場代碼，沒有就空字串。\n"
@@ -1249,7 +1251,7 @@ def _loadsheet_clean_aircraft(raw) -> "dict | None":
         return None
     return {"reg": reg, "seats": seats, "type": ac, "quote": quote}
 
-_LOADSHEET_ITEMS = ("crew", "toolbox", "transit", "trash")
+_LOADSHEET_ITEMS = ("crew", "rush", "toolbox", "transit", "trash")
 
 
 def _ls_num(x):
@@ -1318,7 +1320,7 @@ def _loadsheet_parse(notion_id: str):
     if not items:
         return {"ldm_found": False}, None
 
-    cache_key = f"loadsheet:parse:v11:{notion_id}:{_asiaair_content_sig(items)}"
+    cache_key = f"loadsheet:parse:v12:{notion_id}:{_asiaair_content_sig(items)}"
     cached = _kv_get(cache_key)
     if isinstance(cached, dict) and "ldm_found" in cached:
         return cached, None

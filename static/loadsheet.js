@@ -1112,6 +1112,7 @@ async function renderLdmPdf(box, it, flight, seq) {
 /* ── LDM 自動辨識：先顯示結果與原文給人核對，按「套用」才寫進特殊項目 ── */
 const LDM_ITEMS = [
   { key:'crew',    label:'Crew bag' },
+  { key:'rush',    label:'Rush bag' },
   { key:'toolbox', label:'Toolbox'  },
   { key:'transit', label:'Transit bag' },
   { key:'trash',   label:'Garbage'  },
@@ -1164,7 +1165,7 @@ function renderLdmParse() {
   if (!found.length) {
     /* 沒有續程項目也要能一鍵清掉上一班留下的特殊項目 */
     box.innerHTML = head + '<div class="ldm-parse-empty">No onward load in the LDM (TPE may be the final stop).</div>' +
-      `<button class="ldm-apply-btn" id="ldmApplyBtn" onclick="applyLdmParse()">Clear Crew / Toolbox / Transit / Garbage${ldmAc ? ' (switch to ' + ldmAc + ')' : ''}</button>` + cargo;
+      `<button class="ldm-apply-btn" id="ldmApplyBtn" onclick="applyLdmParse()">Clear Crew / Rush / Toolbox / Transit / Garbage${ldmAc ? ' (switch to ' + ldmAc + ')' : ''}</button>` + cargo;
     return;
   }
   const validHolds = AC[ac] ? AC[ac].holds.map(h => h.id) : [];
