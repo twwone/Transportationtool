@@ -329,16 +329,17 @@ function renderCargoRows(vals) {
   });
   applyCgo();
   updateCargoLoaded();
-  cargoHoldMarks();
+  holdMarks();
 }
-/* 貨物一定要選艙位：有填件數或重量但沒選 Hold，Hold 即時亮紅框（不等 COMPUTE） */
-function cargoHoldMarks() {
-  for (let i = 0; i < _cargoN; i++) {
-    const sel = document.getElementById(`cargo${i}-hold`);
-    if (sel) sel.classList.toggle('need-hold', !sel.value && (v(`cargo${i}-pcs`) > 0 || v(`cargo${i}-kg`) > 0));
-  }
+/* 特殊項目與貨物一定要選艙位：有填件數或重量但沒選 Hold，Hold 即時亮紅框（不等 COMPUTE） */
+function holdMarks() {
+  const keys = ['crew','rush','toolbox','transit','trash', ...[...Array(_cargoN)].map((_, i) => `cargo${i}`)];
+  keys.forEach(k => {
+    const sel = document.getElementById(`${k}-hold`);
+    if (sel) sel.classList.toggle('need-hold', !sel.value && (v(`${k}-pcs`) > 0 || v(`${k}-kg`) > 0));
+  });
 }
-['input','change'].forEach(t => document.addEventListener(t, cargoHoldMarks));
+['input','change'].forEach(t => document.addEventListener(t, holdMarks));
 function addCargo() {
   renderCargoRows([...readCargoVals(), {}]);
   saveState();
@@ -449,6 +450,7 @@ function transitSig() {
 
 function onSpecialChange() {
   if (Object.keys(holdPcs).length && transitSig() !== _distSig) calcDistribution();
+  holdMarks();   // LDM 一鍵套用是程式填值、不會觸發 input 事件
   updateWeightSummary();
   updateCargoLoaded();
   renderResult();
