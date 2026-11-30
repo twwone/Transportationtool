@@ -879,7 +879,7 @@ function renderLdmFlights(flights) {
   el.querySelectorAll('.ldm-fl-eta').forEach(ldmMarkLanded);
 }
 
-/* ── 抵達倒數：FR24 每 2 分鐘抓一次（頁面開著才抓），倒數每 30 秒重畫；FR24 抓不到改用 Notion ETA ── */
+/* ── 抵達倒數：FR24 每 2 分鐘抓一次（頁面開著才抓），倒數每 30 秒重畫；只顯示 FR24 真的讀到的資料 ── */
 let _ldmFlights = [];
 let _ldmFlightsDate = '';
 let _ldmEta = {};          // flight -> FR24 結果（null = FR24 找不到這班）
@@ -897,7 +897,7 @@ async function loadLdmEta(force) {
     if (seq !== _ldmEtaSeq || !res.ok) return;
     _ldmEta = data.flights || {};
     _ldmEtaAt = Date.now();
-  } catch (e) { /* 留著上一次的結果，畫面改用 Notion ETA */ }
+  } catch (e) { /* 留著上一次的結果；從沒讀到的班不顯示 */ }
   if (seq === _ldmEtaSeq) ldmRefreshEta();
 }
 /* 手動刷新：重抓 FR24（略過快取），按鈕轉圈到抓完；航班清單還沒載入就整個重載 */
@@ -939,32 +939,9 @@ function ldmDur(sec) {
   const m = Math.max(0, Math.round(sec / 60));
   return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
 }
-/* Notion 的 ETA（HH:MM，打錯字就不用）→ UNIX 秒；日期跟著 STA（前一天／隔天），跨午夜自動調整 */
-function ldmNotionEtaTs(f) {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(f.eta || '');
-  if (!m || +m[1] > 23 || +m[2] > 59) return null;
-  const [y, mo, d] = (_ldmFlightsDate || ldmDateStr(0)).split('-').map(Number);
-  const sta = /(\d{1,2}):(\d{2})/.exec(f.sta || '');
-  const day = /前一天/.test(f.sta || '') ? -1 : /隔天|翌日/.test(f.sta || '') ? 1 : 0;
-  const at  = (h, mi, dd) => Date.UTC(y, mo - 1, d + dd, h - 8, mi) / 1000;   // 台灣時間 UTC+8
-  let ts = at(+m[1], +m[2], day);
-  if (sta) {
-    const st = at(+sta[1], +sta[2], day);
-    if (ts - st > 12 * 3600) ts -= 86400;
-    else if (st - ts > 12 * 3600) ts += 86400;
-  }
-  return ts;
-}
 /* 延誤：預計／實際抵達比表定（STA）晚 1 分鐘以上，標籤改 DELAY、紅色 */
 const LDM_DELAY_SEC = 60;
 const LDM_CNL_SEC = 6 * 3600;   // 超過表定起飛 6 小時沒起飛視為取消
-function ldmNotionStaTs(f) {
-  const m = /(\d{1,2}):(\d{2})/.exec(f.sta || '');
-  if (!m) return null;
-  const [y, mo, d] = (_ldmFlightsDate || ldmDateStr(0)).split('-').map(Number);
-  const day = /前一天/.test(f.sta) ? -1 : /隔天|翌日/.test(f.sta) ? 1 : 0;
-  return Date.UTC(y, mo - 1, d + day, +m[1] - 8, +m[2]) / 1000;
-}
 function ldmEtaHtml(f) {
   const now = Date.now() / 1000;
   const e = _ldmEta[f.flight];
@@ -1003,12 +980,8 @@ function ldmEtaHtml(f) {
     if (d) return box('delay', 'DELAY', ldmHm(t), plus(d) + (sub ? ' · ' + sub : ''));
     return box('sched', 'STA', ldmHm(e.eta || e.sta), sub);
   }
-  /* FR24 沒有這班（或抓失敗）：用 Notion ETA */
-  const ts = ldmNotionEtaTs(f);
-  if (ts == null) return '';
-  const sub = ts > now ? 'in ' + ldmDur(ts - now) : 'Notion', d = late(ts, ldmNotionStaTs(f));
-  if (d) return box('delay', 'DELAY', ldmHm(ts), plus(d) + ' · ' + sub);
-  return box('notion', 'ETA', ldmHm(ts), sub);
+  /* FR24 沒讀到這班就不顯示（不用 Notion ETA 代替） */
+  return '';
 }
 
 async function selectLdmFlight(el) {
