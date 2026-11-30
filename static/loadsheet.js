@@ -191,34 +191,36 @@ function acSnapshot() {
   HOLD_SEL_IDS().forEach(id => { const s = document.getElementById(id); if (s) holds[id] = s.value; });
   return { ac: curAc, holds, holdPcs: { ...holdPcs } };
 }
-function acHasData() {
-  return Object.keys(holdPcs).length > 0 ||
-    [...document.querySelectorAll('.content input, .content select')].some(el => el.value);
+/* 手機版：機型選單收在摘要列 TYPE 裡（大按鈕在 CSS 隱藏），選了等同按上方分段鈕 */
+function acMenuToggle(e) {
+  e.stopPropagation();
+  const m = document.getElementById('acMenu');
+  m.hidden ? acMenuOpen() : acMenuClose();
 }
-/* 有資料時要連點兩下才切換，避免按分頁列時誤觸 */
-let _acConfirm = null, _acConfirmTimer = null;
-function acConfirmReset() {
-  clearTimeout(_acConfirmTimer);
-  if (_acConfirm) { _acConfirm.classList.remove('confirm'); _acConfirm.textContent = _acConfirm.dataset.ac; }
-  _acConfirm = null;
+function acMenuOpen() {
+  const m = document.getElementById('acMenu');
+  m.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.ac === curAc));
+  m.hidden = false;
+  document.getElementById('sumTypeBtn').setAttribute('aria-expanded', 'true');
 }
-document.addEventListener('click', e => { if (_acConfirm && !e.target.closest('#acSwitch')) acConfirmReset(); });
-['input','change'].forEach(t => document.addEventListener(t, e => {
-  if (e.target.closest && e.target.closest('.content')) _acUndo = null;
-}));
+function acMenuClose() {
+  document.getElementById('acMenu').hidden = true;
+  document.getElementById('sumTypeBtn').setAttribute('aria-expanded', 'false');
+}
+function acMenuPick(ac) {
+  acMenuClose();
+  const btn = document.querySelector(`.seg-btn[data-ac="${ac}"]`);
+  if (btn) btn.click();
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('acMenu');
+  if (!m.hidden && !e.target.closest('#acMenu, #sumTypeBtn')) acMenuClose();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') acMenuClose(); });
 
 document.getElementById('acSwitch').addEventListener('click', e => {
   const btn = e.target.closest('.seg-btn');
   if (!btn || btn.dataset.ac === curAc) return;
-  if (acHasData() && _acConfirm !== btn) {
-    acConfirmReset();
-    _acConfirm = btn;
-    btn.classList.add('confirm');
-    btn.textContent = `Tap again → ${btn.dataset.ac}`;
-    _acConfirmTimer = setTimeout(acConfirmReset, 2500);
-    return;
-  }
-  acConfirmReset();
   const before = acSnapshot();
   const undo = _acUndo && _acUndo.ac === btn.dataset.ac ? _acUndo : null;
   document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));

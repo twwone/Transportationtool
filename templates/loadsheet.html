@@ -64,9 +64,15 @@
     </div>
     <div class="ls-sum">
       <button type="button" onclick="lsTab('ldm')"><i>FLIGHT</i><b id="sumFlight" class="nil">—</b></button>
-      <button type="button" onclick="lsTab('ldm')"><i>TYPE</i><b id="sumType">A320</b></button>
+      <button type="button" id="sumTypeBtn" onclick="acMenuToggle(event)" aria-haspopup="true" aria-expanded="false"><i>TYPE <span class="bi bi-chevron-down"></span></i><b id="sumType">A320</b></button>
       <button type="button" onclick="lsTab('bags')"><i>BAGS</i><b id="sumBags" class="nil">—</b></button>
       <button type="button" onclick="lsTab('result')"><i>REMAIN</i><b id="sumRemain" class="nil">—</b></button>
+    </div>
+    <!-- 手機版機型選單：點摘要列 TYPE 才出現，避免分頁列上方的大按鈕被誤觸 -->
+    <div class="ac-menu" id="acMenu" role="menu" hidden>
+      <div class="ac-menu-title">AIRCRAFT TYPE</div>
+      <button type="button" role="menuitem" data-ac="A320" onclick="acMenuPick('A320')">A320</button>
+      <button type="button" role="menuitem" data-ac="A321" onclick="acMenuPick('A321')">A321</button>
     </div>
   </div>
 
