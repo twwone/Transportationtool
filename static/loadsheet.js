@@ -117,7 +117,7 @@ function schedulePush() {
 
 /* ── localStorage ── */
 function saveState() {
-  const fields = ['crew-hold','crew-pcs','crew-kg','toolbox-hold','toolbox-pcs','toolbox-kg',
+  const fields = ['crew-hold','crew-pcs','crew-kg','rush-hold','rush-pcs','rush-kg','toolbox-hold','toolbox-pcs','toolbox-kg',
                   'transit-hold','transit-pcs','transit-kg','trash-hold','trash-pcs','trash-kg',
                   'totalPcs','totalKg'];
   const data = { ac: curAc, holdPcs, fields: {}, cargo: readCargoVals(), cgo: _cgo };
@@ -199,7 +199,7 @@ document.getElementById('acSwitch').addEventListener('click', e => {
 function buildHoldOptions() {
   const holds = AC[curAc].holds;
   const cargoIds = [...Array(_cargoN)].map((_, i) => `cargo${i}-hold`);
-  ['crew-hold','toolbox-hold','transit-hold','trash-hold', ...cargoIds].forEach(id => {
+  ['crew-hold','rush-hold','toolbox-hold','transit-hold','trash-hold', ...cargoIds].forEach(id => {
     const sel = document.getElementById(id);
     if (!sel) return;
     const cur = sel.value;
@@ -226,6 +226,7 @@ function avgWeight() {
 function getSpecials() {
   return {
     crew:    { hold: document.getElementById('crew-hold').value,    pcs: v('crew-pcs'),    kg: v('crew-kg')    },
+    rush:    { hold: document.getElementById('rush-hold').value,    pcs: v('rush-pcs'),    kg: v('rush-kg')    },
     toolbox: { hold: document.getElementById('toolbox-hold').value, pcs: v('toolbox-pcs'), kg: v('toolbox-kg') },
     transit: { hold: document.getElementById('transit-hold').value, pcs: v('transit-pcs'), kg: v('transit-kg') },
     trash:   { hold: document.getElementById('trash-hold').value,   pcs: v('trash-pcs'),   kg: v('trash-kg')   },
@@ -338,7 +339,7 @@ function updateWeightSummary() {
   const bagsKg = v('totalKg');
   /* 貨物只裝一部分時，總重改算已裝的重量 */
   const cargoKg = sp.cargo.reduce((sum, c) => sum + c.kg, 0);
-  const extraKg = sp.crew.kg + sp.toolbox.kg + sp.trash.kg + cargoKg; // 轉機不加（已含在出發行李）
+  const extraKg = sp.crew.kg + sp.rush.kg + sp.toolbox.kg + sp.trash.kg + cargoKg; // 轉機不加（已含在出發行李）
   const total   = round1(bagsKg + extraKg);
   const hasAny  = bagsKg > 0 || extraKg > 0;
 
@@ -353,6 +354,7 @@ function updateWeightSummary() {
     if (show) document.getElementById(valId).textContent = kg + ' KG';
   };
   showRow('ws-crew-row',    'ws-crew',    sp.crew.kg);
+  showRow('ws-rush-row',    'ws-rush',    sp.rush.kg);
   showRow('ws-toolbox-row', 'ws-toolbox', sp.toolbox.kg);
   showRow('ws-trash-row',   'ws-trash',   sp.trash.kg);
   /* 每筆貨物一列；只裝一部分時另列一列刪除線的未裝重量 */
@@ -492,6 +494,7 @@ function renderResult() {
     const holdCargo = sp.cargo.filter(c => c.hold === h.id);
     const spItems = [
       { label:'Crew',    s: sp.crew    },
+      { label:'Rush',    s: sp.rush    },
       { label:'Toolbox', s: sp.toolbox },
       { label:'Garbage', s: sp.trash   },
       ...holdCargo.map(c => ({ label: c.name, s: c, cargo: true })),
@@ -503,6 +506,7 @@ function renderResult() {
     /* 特殊項目 tags */
     const tagItems = [
       sp.crew.hold    === h.id && (sp.crew.pcs    > 0 || sp.crew.kg    > 0) ? `<span class="extra-tag">Crew ${sp.crew.pcs||'—'} pcs / ${sp.crew.kg||'—'} KG</span>` : '',
+      sp.rush.hold    === h.id && (sp.rush.pcs    > 0 || sp.rush.kg    > 0) ? `<span class="extra-tag">Rush ${sp.rush.pcs||'—'} pcs / ${sp.rush.kg||'—'} KG</span>` : '',
       sp.toolbox.hold === h.id && (sp.toolbox.pcs > 0 || sp.toolbox.kg > 0) ? `<span class="extra-tag">Toolbox ${sp.toolbox.pcs||'—'} pcs / ${sp.toolbox.kg||'—'} KG</span>` : '',
       hasTransit ? `<span class="extra-tag transit">Transit ${sp.transit.pcs} pcs${sp.transit.kg ? ' / '+sp.transit.kg+' KG' : ''} (fixed)</span>` : '',
       sp.trash.hold === h.id ? `<span class="extra-tag">Garbage${sp.trash.pcs > 0 ? ' '+sp.trash.pcs+' pcs' : ''}${sp.trash.kg ? ' / '+sp.trash.kg+' KG' : ''}</span>` : '',
@@ -600,7 +604,7 @@ function clearAll() {
 
 function resetForm() {
   /* 清除所有欄位 */
-  ['crew-hold','crew-pcs','crew-kg','toolbox-hold','toolbox-pcs','toolbox-kg',
+  ['crew-hold','crew-pcs','crew-kg','rush-hold','rush-pcs','rush-kg','toolbox-hold','toolbox-pcs','toolbox-kg',
    'transit-hold','transit-pcs','transit-kg','trash-hold','trash-pcs','trash-kg',
    'totalPcs','totalKg'].forEach(id => {
     const el = document.getElementById(id);
@@ -1390,6 +1394,7 @@ window.addEventListener('resize', () => { if (_kp.key) kpPlace(); });
 /* ── COMPUTE 前檢查：沒填好的項目跳警示框、欄位標紅字；不改 calcDistribution 本身 ── */
 const CHK_ITEMS = [
   { key:'crew',    name:'CREW BAG',    need:'kg'  },
+  { key:'rush',    name:'RUSH BAG',    need:'kg'  },
   { key:'toolbox', name:'TOOLBOX',     need:'kg'  },
   { key:'transit', name:'TRANSIT BAG', need:'pcs' },
   { key:'trash',   name:'GARBAGE',     need:'kg'  },
