@@ -130,6 +130,7 @@ function loadState() {
   try {
     const data = JSON.parse(localStorage.getItem(STORE_KEY));
     if (!data) return;
+    _acUndo = null;
     if (data.ac && AC[data.ac]) {
       curAc = data.ac;
       document.querySelectorAll('.seg-btn').forEach(b => {
@@ -181,13 +182,64 @@ document.addEventListener('click', e => {
 document.addEventListener('focusout', () => { _caretFresh = null; });
 
 /* ── 機型切換 ── */
+/* 切換前記下艙位選擇與分配件數；切回原機型時還原（中間有改任何欄位就作廢），誤觸切來切回不用重選艙位 */
+let _acUndo = null;
+const HOLD_SEL_IDS = () => ['crew-hold','rush-hold','toolbox-hold','transit-hold','trash-hold',
+  ...[...Array(_cargoN)].map((_, i) => `cargo${i}-hold`)];
+function acSnapshot() {
+  const holds = {};
+  HOLD_SEL_IDS().forEach(id => { const s = document.getElementById(id); if (s) holds[id] = s.value; });
+  return { ac: curAc, holds, holdPcs: { ...holdPcs } };
+}
+function acHasData() {
+  return Object.keys(holdPcs).length > 0 ||
+    [...document.querySelectorAll('.content input, .content select')].some(el => el.value);
+}
+/* 有資料時要連點兩下才切換，避免按分頁列時誤觸 */
+let _acConfirm = null, _acConfirmTimer = null;
+function acConfirmReset() {
+  clearTimeout(_acConfirmTimer);
+  if (_acConfirm) { _acConfirm.classList.remove('confirm'); _acConfirm.textContent = _acConfirm.dataset.ac; }
+  _acConfirm = null;
+}
+document.addEventListener('click', e => { if (_acConfirm && !e.target.closest('#acSwitch')) acConfirmReset(); });
+['input','change'].forEach(t => document.addEventListener(t, e => {
+  if (e.target.closest && e.target.closest('.content')) _acUndo = null;
+}));
+
 document.getElementById('acSwitch').addEventListener('click', e => {
   const btn = e.target.closest('.seg-btn');
-  if (!btn) return;
+  if (!btn || btn.dataset.ac === curAc) return;
+  if (acHasData() && _acConfirm !== btn) {
+    acConfirmReset();
+    _acConfirm = btn;
+    btn.classList.add('confirm');
+    btn.textContent = `Tap again → ${btn.dataset.ac}`;
+    _acConfirmTimer = setTimeout(acConfirmReset, 2500);
+    return;
+  }
+  acConfirmReset();
+  const before = acSnapshot();
+  const undo = _acUndo && _acUndo.ac === btn.dataset.ac ? _acUndo : null;
   document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   curAc = btn.dataset.ac;
   buildHoldOptions();
+  _acUndo = before;
+  if (undo) {
+    Object.entries(undo.holds).forEach(([id, val]) => {
+      const s = document.getElementById(id);
+      if (s && val && [...s.options].some(o => o.value === val)) s.value = val;
+    });
+    holdPcs = { ...undo.holdPcs };
+    _distSig = transitSig();
+    if (_ldmParsed && !_ldmParsed.ac) renderLdmParse();
+    onSpecialChange();
+    renderResult();
+    saveState();
+    if (_chkActive) { const issues = chkCollect(); chkMark(issues); if (!issues.length) _chkActive = false; }
+    return;
+  }
   if (_ldmParsed && !_ldmParsed.ac) renderLdmParse();  // LDM 看不出機型時，手動切換後重新檢查艙位
   /* 有填出發行李就照新機型重新分配；沒填也要重畫艙位卡片（A320 4 艙、A321 5 艙），不然會停在上一個機型 */
   if (v('totalPcs')) calcDistribution();
@@ -611,6 +663,7 @@ function resetForm() {
     if (el) el.value = '';
   });
   holdPcs = {};
+  _acUndo = null;
   _cgo = null;
   renderCargoRows([{}]);
   document.getElementById('avgHint').textContent = 'Enter total pieces and weight';
@@ -1173,6 +1226,7 @@ function applyLdmParse() {
   if (!_ldmParsed) return;
   const { data, ac } = _ldmParsed;
   const acChanged = AC[ac] && ac !== curAc;
+  _acUndo = null;
   if (acChanged) {
     curAc = ac;
     document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.ac === curAc));
