@@ -129,6 +129,13 @@ body {
 .route-row i { font-size:0.7rem; color:var(--accent); }
 
 .time-row { display:flex; gap:8px; margin-bottom: 10px; }
+/* FR24 落地倒數（跟 W&B 同一個 /api/loadsheet/eta），只顯示剩多久落地 */
+.badge-land { font-size:0.7rem; font-weight:700; padding:3px 9px; border-radius:6px; white-space:nowrap; }
+.badge-land:empty { display:none; }
+.badge-land.air    { background:rgba(52,199,89,0.13); color:#1f8a3c; }
+.badge-land.sched  { background:var(--surface-soft); color:var(--sub); }
+.badge-land.landed { background:var(--surface-soft); color:var(--sub); }
+.badge-land i { font-size:0.68rem; margin-right:2px; }
 .time-block { flex:1; background:var(--surface-soft); border-radius:12px; padding:8px 10px; text-align:center; }
 .time-label { font-size:0.62rem; color:var(--sub); font-weight:600; letter-spacing:0.4px; margin-bottom:2px; }
 .time-val { font-size:0.95rem; font-weight:700; }
@@ -580,6 +587,7 @@ function renderCard(f) {
     <div class="card-meta">
       <span class="badge-airline">${(f.flight || '').slice(0,2)}</span>
       <span class="badge-status ${status.cls}">${status.label}</span>
+      ${_isToday && f.flight ? `<span class="badge-land" data-land-for="${f.flight}"></span>` : ''}
       ${gateChg ? '<span class="badge-gate-chg"><i class="bi bi-exclamation-triangle-fill"></i> 登機門異動</span>' : ''}
       ${pinHtml}
     </div>
@@ -867,7 +875,77 @@ function render() {
     return (a.date + a.std).localeCompare(b.date + b.std);
   });
   listEl.innerHTML = sorted.map(renderCard).join('');
+  refreshLand();
 }
+
+/* ── FR24 落地倒數：沿用 W&B 的 /api/loadsheet/eta（後端快取 60 秒、兩頁共用），規則同 W&B，但只顯示剩多久落地 ── */
+const FR24_MS = 2 * 60 * 1000;
+let _dataDate = null, _fr24 = {}, _fr24At = 0, _fr24Seq = 0, _fr24Key = '';
+async function loadFr24() {
+  const list = _flights.filter(f => f.flight);
+  if (!_isToday || !list.length || !_dataDate) return;
+  const seq = ++_fr24Seq;
+  const chunks = [];
+  for (let i = 0; i < list.length; i += 30) chunks.push(list.slice(i, i + 30));   // 後端一次最多 30 班
+  try {
+    const res = await Promise.all(chunks.map(c =>
+      fetch(`/api/loadsheet/eta?date=${_dataDate}&fl=${encodeURIComponent(c.map(f => f.flight + '|' + (f.sta || '')).join(','))}`)
+        .then(r => r.ok ? r.json() : { flights: {} })));
+    if (seq !== _fr24Seq) return;
+    _fr24 = Object.assign({}, ...res.map(d => d.flights || {}));
+    _fr24At = Date.now();
+  } catch (e) { /* 留著上一次的結果，抓不到的改用 Notion ETA */ }
+  if (seq === _fr24Seq) refreshLand();
+}
+function landDur(sec) {
+  const m = Math.max(1, Math.round(sec / 60));
+  return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+}
+/* Notion 的 STA／ETA（HH:MM，STA 可能帶「前一天／隔天」）→ UNIX 秒（台灣時間） */
+function landTs(hm, f) {
+  const m = /^\s*(\d{1,2}):(\d{2})/.exec(hm || '');
+  if (!m || +m[1] > 23 || +m[2] > 59 || !_dataDate) return null;
+  const [y, mo, d] = _dataDate.split('-').map(Number);
+  const day = /前一天/.test(f.sta || '') ? -1 : /隔天|翌日/.test(f.sta || '') ? 1 : 0;
+  return Date.UTC(y, mo - 1, d + day, +m[1] - 8, +m[2]) / 1000;
+}
+function landInfo(f) {
+  const now = Date.now() / 1000, e = _fr24[f.flight];
+  if (e) {
+    if (e.state === 'canceled') return null;
+    if (e.state === 'landed') return { cls: 'landed', html: '<i class="bi bi-check-circle-fill"></i>已落地' };
+    const depT = e.etd || e.std;
+    if (e.state === 'scheduled' && depT && now - depT > 6 * 3600) return null;   // 過表定起飛 6 小時沒飛，視同取消
+    let t;
+    if (e.state === 'airborne') {
+      t = e.eta || (e.atd && e.std && e.sta ? e.atd + (e.sta - e.std) : e.sta);   // FR24 沒給 ETA：實際起飛＋表定航程
+    } else {
+      const lag = e.std ? Math.max((e.etd || e.std) - e.std, now - e.std, 0) : 0;   // 還沒起飛：延後多少就晚到多少
+      t = e.eta || (e.sta ? e.sta + lag : 0);
+    }
+    if (!t) return null;
+    const cls = e.state === 'airborne' ? 'air' : 'sched';
+    const icon = e.state === 'airborne' ? '<i class="bi bi-airplane-fill"></i>' : '';
+    return { cls, html: icon + (t - now <= 60 ? '即將落地' : landDur(t - now) + ' 後落地') };
+  }
+  /* FR24 沒有這班（或抓失敗）：用 Notion ETA，已過就不顯示 */
+  let ts = landTs(f.eta, f);
+  const st = landTs(f.sta, f);
+  if (ts != null && st != null) { if (ts - st > 12 * 3600) ts -= 86400; else if (st - ts > 12 * 3600) ts += 86400; }
+  if (ts == null || ts <= now) return null;
+  return { cls: 'sched', html: landDur(ts - now) + ' 後落地' };
+}
+function refreshLand() {
+  document.querySelectorAll('.badge-land[data-land-for]').forEach(el => {
+    const f = _flights.find(x => x.flight === el.dataset.landFor);
+    const info = f && landInfo(f);
+    el.className = 'badge-land' + (info ? ' ' + info.cls : '');
+    el.innerHTML = info ? info.html : '';
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && _isToday && Date.now() - _fr24At > FR24_MS) loadFr24();
+});
 
 async function loadFlights(manual, dateStr) {
   const btn = document.getElementById('refreshBtn');
@@ -909,7 +987,12 @@ async function loadFlights(manual, dateStr) {
     }, 30000);
     if (!_isToday && _loadTimer) { clearInterval(_loadTimer); _loadTimer = null; }
 
+    _dataDate = data.date;
     render();
+    /* 航班清單變了（換日、新增航班）或超過 2 分鐘就重抓 FR24，否則只更新倒數 */
+    const key = _dataDate + ':' + _flights.map(f => f.flight).join(',');
+    if (_isToday && (key !== _fr24Key || Date.now() - _fr24At > FR24_MS)) { _fr24Key = key; loadFr24(); }
+    if (!_isToday) { _fr24 = {}; _fr24Key = ''; }
   } catch (e) {
     document.getElementById('list').innerHTML =
       `<div class="err-hint"><i class="bi bi-wifi-off hint-icon"></i>${e.message}</div>`;
