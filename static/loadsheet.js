@@ -329,7 +329,16 @@ function renderCargoRows(vals) {
   });
   applyCgo();
   updateCargoLoaded();
+  cargoHoldMarks();
 }
+/* 貨物一定要選艙位：有填件數或重量但沒選 Hold，Hold 即時亮紅框（不等 COMPUTE） */
+function cargoHoldMarks() {
+  for (let i = 0; i < _cargoN; i++) {
+    const sel = document.getElementById(`cargo${i}-hold`);
+    if (sel) sel.classList.toggle('need-hold', !sel.value && (v(`cargo${i}-pcs`) > 0 || v(`cargo${i}-kg`) > 0));
+  }
+}
+['input','change'].forEach(t => document.addEventListener(t, cargoHoldMarks));
 function addCargo() {
   renderCargoRows([...readCargoVals(), {}]);
   saveState();

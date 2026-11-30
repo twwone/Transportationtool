@@ -346,7 +346,7 @@ input::placeholder { color:#6f7276; }
 
 /* ── COMPUTE 前檢查：欄位紅字紅框 + 警示框 ── */
 .si-error { color:var(--danger); font-size:0.68rem; font-weight:800; letter-spacing:0.03em; margin-top:6px; }
-.si-select.invalid, .si-field.invalid, .field.invalid { border-color:var(--danger) !important; box-shadow:0 0 0 1px var(--danger), inset 0 1px 2px rgba(0,0,0,0.5); }
+.si-select.need-hold, .si-select.invalid, .si-field.invalid, .field.invalid { border-color:var(--danger) !important; box-shadow:0 0 0 1px var(--danger), inset 0 1px 2px rgba(0,0,0,0.5); }
 .chk-overlay { position:fixed; inset:0; z-index:600; background:rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; padding:20px; }
 .chk-overlay.open { display:flex; }
 .chk-box { width:100%; max-width:340px; background:var(--popup); border:1px solid #282c32; border-radius:8px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.4); }
