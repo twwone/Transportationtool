@@ -602,3 +602,63 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .load td.c .val, .lir-sheet .k-load td.k-c .val { overflow-wrap:anywhere; }
 /* DEPARTURE 列底下留 DOOR 標籤的位置，代碼換行也不會壓到 */
 .lir-sheet .load tr:last-child td.c, .lir-sheet .load tr:last-child td.tot { padding:4px 2px 18px; }
+
+/* Z2 A320 Loading Instruction and Break-up Form（PAA/GOP/F-007）：填入的字比 FD／AK 再大一級 */
+.lir-sheet.z2 { padding:16px 18px; }
+.lir-sheet.z2 .lbl { font-size:11px; padding:5px 8px; }
+.lir-sheet.z2 .val { font-size:24px; padding:0; }
+.lir-sheet.z2 .val.big { font-size:34px; }
+.lir-sheet.z2 .val.code2 { font-size:20px; margin-top:6px; }
+.lir-sheet .z-head { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+.lir-sheet .z-brand { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.04em; }
+.lir-sheet .z-brand span { display:inline-flex; width:50px; height:50px; border-radius:50%; background:#e8202a; color:#fff; font:italic 700 11px Arial, sans-serif; align-items:center; justify-content:center; }
+.lir-sheet .z-head h1 { font-size:24px; margin:0; letter-spacing:.3px; }
+.lir-sheet .z-top td { height:58px; position:relative; }
+.lir-sheet .z-pre { position:absolute; left:8px; bottom:8px; font-size:18px; }
+.lir-sheet .z-top td > .val { position:absolute; left:0; right:0; top:18px; bottom:0; display:flex; align-items:center; justify-content:center; }
+.lir-sheet .z-top td.z-pfx > .val { justify-content:flex-start; padding-left:62px; }
+.lir-sheet .z-zone { display:flex; align-items:center; gap:36px; margin:10px 0 4px; }
+.lir-sheet .z-zone b { font-size:15px; }
+.lir-sheet .z-opt { display:inline-flex; align-items:center; border:1.5px solid #111; }
+.lir-sheet .z-box { width:30px; height:24px; border-right:1.5px solid #111; display:flex; align-items:center; justify-content:center; }
+.lir-sheet .z-t { color:#d0021b; font-weight:700; font-size:13px; padding:2px 40px 2px 12px; }
+.lir-sheet .z-tick { color:#1a56db; font-weight:700; font-size:24px; line-height:1; }
+.lir-sheet .z-sbox { width:14px; height:14px; border:1.2px solid #111; display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; }
+.lir-sheet .z-sbox .z-tick { font-size:18px; }
+.lir-sheet .z-pax th { font-size:11px; padding:6px 4px; vertical-align:middle; }
+.lir-sheet .z-pax th span { font-weight:400; }
+.lir-sheet .z-pax th.z-none { border-top:0; border-left:0; }
+.lir-sheet .z-pax td { height:28px; font-size:11px; vertical-align:middle; }
+.lir-sheet .z-pax td.z-rh { font-weight:700; text-align:center; width:190px; }
+.lir-sheet .z-pax td.z-dk { background:#7d7d7d; }
+.lir-sheet .z-zc { display:flex; align-items:center; gap:10px; justify-content:center; }
+.lir-sheet .z-zc small { font-size:10px; font-weight:400; line-height:1.6; text-align:left; }
+.lir-sheet .z-deph { font-size:15px; font-weight:700; margin:12px 0 4px; }
+.lir-sheet .z-dep { display:grid; grid-template-columns:1fr 64px; align-items:stretch; }
+.lir-sheet .z-holds { table-layout:fixed; }
+.lir-sheet .z-holds td { height:150px; position:relative; text-align:center; vertical-align:middle; padding:24px 4px 30px; }
+.lir-sheet .z-holds .val { overflow-wrap:anywhere; }
+.lir-sheet .z-hn { position:absolute; top:8px; left:0; right:0; font-size:13px; font-weight:700; }
+.lir-sheet .z-door { position:absolute; bottom:0; left:50%; transform:translateX(-50%); background:#7d7d7d; color:#111; font-size:11px; font-weight:700; padding:5px 18px; white-space:nowrap; }
+.lir-sheet .z-tot { table-layout:fixed; }
+.lir-sheet .z-tot td { border-top:0; height:34px; font-size:11px; font-weight:700; text-align:center; vertical-align:middle; }
+.lir-sheet .z-tot td .val { display:inline-block; vertical-align:middle; margin-left:8px; }
+.lir-sheet .z-mx td { height:30px; font-size:12px; font-weight:700; color:#d0021b; text-align:center; vertical-align:middle; }
+.lir-sheet .z-mx tr:first-child td { border-top:0; }
+.lir-sheet .z-mx td.z-ck { width:40px; }
+.lir-sheet .z-arrow { position:relative; }
+.lir-sheet .z-arrow svg { position:absolute; inset:0; width:100%; height:100%; }
+.lir-sheet .z-bottom { display:grid; grid-template-columns:1fr 1.2fr .62fr; border:1.5px solid #111; margin-top:12px; min-height:150px; }
+.lir-sheet .z-bottom > div + div { border-left:1.5px solid #111; }
+.lir-sheet .z-si { padding:8px 10px; text-align:center; }
+.lir-sheet .z-si b { display:block; text-align:left; font-size:14px; margin-bottom:4px; }
+.lir-sheet .z-si .val { font-size:20px; margin-top:2px; }
+.lir-sheet .z-acc { padding:8px 14px; font-size:10px; display:flex; flex-direction:column; }
+.lir-sheet .z-nm { margin-top:auto; font-size:12px; font-weight:700; display:flex; align-items:flex-end; gap:6px; }
+.lir-sheet .z-nm i { flex:1; border-bottom:1px solid #111; height:18px; }
+.lir-sheet .z-rl { font-size:12px; font-weight:700; margin-top:8px; }
+.lir-sheet .z-pic { padding:8px 10px; font-size:11px; display:flex; flex-direction:column; text-align:center; }
+.lir-sheet .z-pnm { margin-top:auto; font-size:12px; font-weight:700; }
+.lir-sheet .z-rem { display:flex; justify-content:space-between; align-items:flex-end; margin-top:6px; font-size:11px; }
+.lir-sheet .z-rem span:first-child { color:#d0021b; font-weight:700; }
+.lir-sheet .z-pages { display:flex; justify-content:space-between; font-size:11px; margin-top:8px; padding-right:60px; }

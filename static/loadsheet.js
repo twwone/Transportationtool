@@ -1728,9 +1728,11 @@ function lirActive() {
 }
 function lirIsFd(fl) { return /^FD/i.test(fl || ''); }
 function lirIsAk(fl) { return /^AK/i.test(fl || ''); }
+function lirIsZ2(fl) { return /^Z2/i.test(fl || ''); }
 function lirSyncBtn() {
   const b = document.getElementById('lirBtn');
-  if (b) b.hidden = !(lirIsFd(lirActive()) || lirIsAk(lirActive()));
+  const fl = lirActive();
+  if (b) b.hidden = !(lirIsFd(fl) || lirIsAk(fl) || lirIsZ2(fl));
 }
 /* Load planner 名字（AK LIR）：輸入一次存在本機 */
 const LIR_LP_KEY = 'loadsheet_lir_lp';
@@ -1780,7 +1782,8 @@ function lirData() {
    .map(([n, s]) => `${n} ${s.pcs ? s.pcs + 'P' : ''}${s.pcs && s.kg ? ' / ' : ''}${s.kg ? s.kg + 'KG' : ''}${s.hold ? ' ' + H(s.hold) : ''}`);
   const ov = lirOv(), df = lirDefaults();
   return {
-    airline: lirIsAk(lirActive()) ? 'AK' : 'FD', lp: lirLp(),
+    airline: lirIsAk(lirActive()) ? 'AK' : lirIsZ2(lirActive()) ? 'Z2' : 'FD', lp: lirLp(),
+    seats: (((lirParsed() || {}).aircraft) || {}).seats || null,
     date: lirDate(), ac: curAc, reg: lirReg(),
     flight: ov.flight ?? df.flight, dest: ov.dest ?? df.dest,
     bags: [bagsPcs, bagsKg], cargo: [cargoPcs, cargoKg], si,
@@ -1943,11 +1946,61 @@ function lirHtmlAk(d) {
   </div>`;
 }
 
+/* Z2（Philippines AirAsia A320 Loading Instruction and Break-up Form，PAA/GOP/F-007 Rev. 01）：只有出發各艙，沒有 ARRIVAL／LOADING INSTRUCTION 列 */
+function lirHtmlZ2(d) {
+  const V = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
+  const T = on => on ? '<span class="z-tick">✓</span>' : '';
+  const s180 = d.seats === 180, s186 = d.seats === 186;
+  const H = id => d.holds[id] || {};
+  const kg = id => H(id).kg || 0;
+  const reg = (d.reg || '').replace(/^RP-?C?-?/, '');
+  const fno = (d.flight || '').replace(/^Z2\s*/i, '');
+  const hold = (id, n, door) => `<td><span class="z-hn">HOLD ${n}</span>${V(kg(id), 'big')}${V(lirCodes(H(id)), 'code2')}${door ? `<span class="z-door">${door}</span>` : ''}</td>`;
+  return `
+  <div class="z-head"><div class="z-brand">PHILIPPINES <span>AirAsia</span></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
+  <table class="z-top"><tr>
+    <td style="width:20%"><span class="lbl">STATION</span>${V('TPE')}</td>
+    <td class="z-pfx" style="width:20%"><span class="lbl">A/C REG.</span><span class="z-pre">RP-C</span>${V(reg)}</td>
+    <td class="z-pfx" style="width:19%"><span class="lbl">FLIGHT NO.</span><span class="z-pre">Z2</span>${V(fno, 'me')}</td>
+    <td style="width:22%"><span class="lbl">DESTINATION</span>${V(d.dest, 'me')}</td>
+    <td><span class="lbl">DATE</span>${V(d.date)}</td>
+  </tr></table>
+  <div class="z-zone"><b>PASSENGER ZONING</b>
+    <span class="z-opt"><span class="z-box">${T(s180)}</span><span class="z-t">180 Passenger</span></span>
+    <span class="z-opt" style="margin-left:120px"><span class="z-box">${T(s186)}</span><span class="z-t">186 Passenger</span></span></div>
+  <table class="z-pax">
+    <tr><th class="z-none"></th><th>ZONE A <span>(Rows 1-10)</span></th><th>ZONE B <span>(Rows 11-21)</span></th>
+      <th><div class="z-zc">ZONE C <small>Rows 22-31 (180Y) <span class="z-sbox">${T(s180)}</span><br>Rows 22-32 (186Y) <span class="z-sbox">${T(s186)}</span></small></div></th>
+      <th>TOTAL</th><th rowspan="5" style="vertical-align:top">TOTAL PASSENGER</th></tr>
+    ${['ADULT', 'CHILD', 'INFANT'].map(r => `<tr><td class="z-rh">${r}</td><td></td><td></td><td></td><td></td></tr>`).join('')}
+    <tr><td class="z-rh">TOTAL</td><td></td><td></td><td></td><td class="z-dk"></td></tr>
+  </table>
+  <div class="z-deph">DEPARTURE LOADING</div>
+  <div class="z-dep">
+    <div>
+      <table class="z-holds"><tr>${hold('HOLD5', 5)}${hold('HOLD4', 4, 'AFT DOOR SIDE')}${hold('HOLD3', 3)}${hold('HOLD1', 1, 'FWD DOOR SIDE')}</tr></table>
+      <table class="z-tot"><tr>${[5, 4, 3, 1].map(n => `<td>TOTAL HOLD ${n}:${V(kg('HOLD' + n))}</td>`).join('')}</tr></table>
+      <table class="z-mx">
+        <tr><td class="z-ck"><span class="z-sbox">${T(s180)}</span></td><td>MAX 1497 KGS (180Y)</td><td rowspan="2" style="width:25%">MAX 2110 KGS</td><td rowspan="2" style="width:25%">MAX 2426 KGS</td><td rowspan="2" style="width:25%">MAX 3402 KGS</td></tr>
+        <tr><td class="z-ck"><span class="z-sbox">${T(s186)}</span></td><td>MAX 500 KGS (186Y)</td></tr>
+      </table>
+    </div>
+    <div class="z-arrow"><svg viewBox="0 0 64 420" preserveAspectRatio="none" aria-hidden="true"><polygon points="2,90 30,90 30,0 62,210 30,420 30,330 2,330" fill="#7d7d7d" stroke="#111" stroke-width="1"/><g font-family="Arial" font-weight="700" font-size="26" fill="#111" text-anchor="middle"><text x="24" y="170">F</text><text x="24" y="215">W</text><text x="24" y="260">D</text></g></svg></div>
+  </div>
+  <div class="z-bottom">
+    <div class="z-si"><b>SPECIAL INSTRUCTIONS</b>${d.si.map(t => V(t)).join('')}</div>
+    <div class="z-acc"><div>This aircraft has been loaded in accordance with these instructions including the deviations.<br>Bulk load and lashing equipment have been secured in accordance with company regulations.</div>
+      <div class="z-nm">Name and Signature:<i></i></div><div class="z-rl">Ramp Team Leader or Loading Supervisor</div></div>
+    <div class="z-pic"><div>Flight crew agreed and accepted the final loading instruction of this flight.</div><div class="z-pnm">Pilot Name and Signature</div></div>
+  </div>
+  <div class="z-rem"><span>IMPORTANT REMINDER:&nbsp; TICK THE 186 PASSENGERS AND 500KGS MAX LOAD IN HOLD 5 WHEN THE AIRCRAFT CONFIGURATION IS 186 PAX</span><span class="z-no">PAA/GOP/F-007 Rev. 01</span></div>
+  <div class="z-pages"><span>Page 1: Pilot in Command (White)</span><span>Page 2: Ramp Team Leader (Blue)</span><span>Page 3: Guest Service (Pink)</span></div>`;
+}
 function lirRender() {
   const d = lirData();
   const sheet = document.getElementById('lirSheet');
-  sheet.className = 'lir-sheet' + (d.airline === 'AK' ? ' ak' : '');
-  sheet.innerHTML = d.airline === 'AK' ? lirHtmlAk(d) : lirHtml(d);
+  sheet.className = 'lir-sheet' + (d.airline === 'AK' ? ' ak' : d.airline === 'Z2' ? ' z2' : '');
+  sheet.innerHTML = d.airline === 'AK' ? lirHtmlAk(d) : d.airline === 'Z2' ? lirHtmlZ2(d) : lirHtml(d);
   const lp = document.getElementById('lirLp');
   lp.closest('.lir-f').hidden = d.airline !== 'AK';
   if (document.activeElement !== lp) lp.value = d.lp;
@@ -1955,7 +2008,9 @@ function lirRender() {
   if (document.activeElement !== fl) fl.value = d.flight;
   if (document.activeElement !== ds) ds.value = d.dest;
   const p = lirParsed();
-  document.getElementById('lirNote').textContent = !p ? 'LDM not read yet — ARRIVAL LOAD and A/C REG left blank'
+  document.getElementById('lirNote').textContent = d.airline === 'Z2'   // Z2 表沒有 ARRIVAL LOAD
+    ? (!p ? 'LDM not read yet — A/C REG and 180 / 186 left blank' : !d.seats ? 'Seat count not found in the LDM — tick 180 / 186 by hand' : '')
+    : !p ? 'LDM not read yet — ARRIVAL LOAD and A/C REG left blank'
     : !p.arrival ? 'ARRIVAL LOAD not found in the LDM — fill it by hand' : 'ARRIVAL LOAD from LDM: ' + (p.arrival.quote || '').replace(/\n/g, ' · ');
   lirScale();
 }
