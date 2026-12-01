@@ -294,7 +294,7 @@ function offRowHtml(i) {
   return `<div class="special-item off-item">
     <div class="si-top">
       <div class="si-label"><span class="row-label">OFFLOAD ${_off.length > 1 ? i + 1 : ''}</span></div>
-      <button class="off-tr${o.tr ? ' on' : ''}" type="button" onclick="setOff(${i},'tr',${!o.tr})" aria-pressed="${!!o.tr}">TRANSIT</button>
+      <button class="off-tr${o.tr ? ' on' : ''}" type="button" onclick="setOff(${i},'tr',${!o.tr})" aria-pressed="${!!o.tr}"${offTrOk(o) ? '' : ' disabled'}>TRANSIT</button>
       <button class="cargo-del" type="button" onclick="removeOff(${i})" aria-label="Remove offload ${i + 1}">✕</button>
       <select class="si-select${!o.hold && (parseFloat(o.pcs) > 0 || parseFloat(o.kg) > 0) ? ' need-hold' : ''}" onchange="setOff(${i},'hold',this.value)"><option value="">— Hold</option>${opts}</select>
     </div>
@@ -309,12 +309,29 @@ function renderOffRows() {
   const a = offAll();
   document.getElementById('offSum').textContent = a.pcs || a.kg ? `−${a.pcs} PCS / −${a.kg} KG` : '';
 }
+/* TRANSIT 只有在「有填轉機艙位與件數」且這列艙位是轉機艙（或還沒選艙，按了自動帶轉機艙）才能按 */
+function offTrOk(o) {
+  const th = document.getElementById('transit-hold').value;
+  return !!th && v('transit-pcs') > 0 && (!o.hold || o.hold === th);
+}
+/* 轉機艙位／件數或這列艙位改了：不符合的取消 TRANSIT、按鈕變灰（不重畫整列，避免打斷數字鍵盤） */
+function offTrSync() {
+  const btns = document.querySelectorAll('#offList .off-tr');
+  _off.forEach((o, i) => {
+    const ok = offTrOk(o);
+    if (!ok && o.tr) o.tr = false;
+    const b = btns[i];
+    if (b) { b.disabled = !ok; b.classList.toggle('on', !!o.tr); b.setAttribute('aria-pressed', String(!!o.tr));
+      b.setAttribute('onclick', `setOff(${i},'tr',${!o.tr})`); }
+  });
+}
 function addOff()      { _off.push({ hold: '', pcs: '', kg: '' }); renderOffRows(); onSpecialChange(); }
 function removeOff(i)  { _off.splice(i, 1); renderOffRows(); onSpecialChange(); }
 function setOff(i, k, val) {
   _off[i][k] = val;
   /* 勾轉機：艙位沒選時自動帶轉機艙 */
   if (k === 'tr' && val && !_off[i].hold) _off[i].hold = document.getElementById('transit-hold').value;
+  if (k === 'hold' && !offTrOk(_off[i])) _off[i].tr = false;   // 換到沒有轉機行李的艙
   if (k === 'hold' || k === 'tr') renderOffRows();
   else {   // 打字中不重畫整列（會失去游標），只更新 KG 紅框與合計
     const row = document.querySelectorAll('#offList .off-item')[i];
@@ -511,6 +528,7 @@ function transitSig() {
 }
 
 function onSpecialChange() {
+  offTrSync();   // 轉機艙位／件數改了，TRANSIT 按鈕跟著更新
   if (Object.keys(holdPcs).length && transitSig() !== _distSig) calcDistribution();
   holdMarks();   // LDM 一鍵套用是程式填值、不會觸發 input 事件
   updateWeightSummary();
