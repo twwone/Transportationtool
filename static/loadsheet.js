@@ -299,8 +299,8 @@ function offRowHtml(i) {
       <select class="si-select${!o.hold && (parseFloat(o.pcs) > 0 || parseFloat(o.kg) > 0) ? ' need-hold' : ''}" onchange="setOff(${i},'hold',this.value)"><option value="">— Hold</option>${opts}</select>
     </div>
     <div class="si-nums">
-      <div class="si-field"><div class="si-field-label">PCS</div><input class="si-input" type="text" inputmode="numeric" placeholder="0" value="${esc(o.pcs || '')}" oninput="setOff(${i},'pcs',this.value)"></div>
-      <div class="si-field${parseFloat(o.pcs) > 0 && !(parseFloat(o.kg) > 0) ? ' invalid' : ''}"><div class="si-field-label">KG</div><input class="si-input" type="text" inputmode="decimal" placeholder="0" value="${esc(o.kg || '')}" oninput="setOff(${i},'kg',this.value)"></div>
+      <div class="si-field"><div class="si-field-label">PCS</div><input class="si-input" type="text" inputmode="numeric" id="off${i}-pcs" placeholder="0" value="${esc(o.pcs || '')}" oninput="setOff(${i},'pcs',this.value)"></div>
+      <div class="si-field${parseFloat(o.pcs) > 0 && !(parseFloat(o.kg) > 0) ? ' invalid' : ''}"><div class="si-field-label">KG</div><input class="si-input" type="text" inputmode="decimal" id="off${i}-kg" placeholder="0" value="${esc(o.kg || '')}" oninput="setOff(${i},'kg',this.value)"></div>
     </div>
   </div>`;
 }
@@ -1323,6 +1323,7 @@ function kpFieldOf(target) {
   const wrap = target.closest('.si-field, .field');
   return wrap ? wrap.querySelector('input[inputmode]') : null;
 }
+/* 數字鍵盤靠 id 找欄位（艙位件數用 data-hold），新增的數字框一定要有 id */
 function kpKeyOf(el) { return el.id ? '#' + el.id : `.hold-input[data-hold="${el.dataset.hold}"]`; }
 function kpTarget() { return _kp.key ? document.querySelector(_kp.key) : null; }
 function kpAnchor(el) { return el.closest('.si-field, .field') || el; }
