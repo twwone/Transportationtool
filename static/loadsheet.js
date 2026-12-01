@@ -120,7 +120,7 @@ function saveState() {
   const fields = ['crew-hold','crew-pcs','crew-kg','rush-hold','rush-pcs','rush-kg','toolbox-hold','toolbox-pcs','toolbox-kg',
                   'transit-hold','transit-pcs','transit-kg','trash-hold','trash-pcs','trash-kg',
                   'totalPcs','totalKg'];
-  const data = { ac: curAc, holdPcs, fields: {}, cargo: readCargoVals(), cgo: _cgo };
+  const data = { ac: curAc, holdPcs, fields: {}, cargo: readCargoVals(), cgo: _cgo, off: _off };
   fields.forEach(id => { data.fields[id] = document.getElementById(id)?.value || ''; });
   localStorage.setItem(STORE_KEY, JSON.stringify(data));
   schedulePush();
@@ -149,7 +149,9 @@ function loadState() {
     const cargo = Array.isArray(data.cargo) && data.cargo.length ? data.cargo
       : [{ hold: f['cargo-hold'] || '', pcs: f['cargo-pcs'] || '', kg: f['cargo-kg'] || '', loaded: f['cargo-loaded'] || '' }];
     _cgo = data.cgo || null;
+    _off = Array.isArray(data.off) ? data.off : [];
     renderCargoRows(cargo);
+    renderOffRows();
     /* 雲端是空的分配（另一台按了 CLEAR）也要蓋掉，不然會留著舊件數 */
     holdPcs = data.holdPcs || {};
     _distSig = transitSig();
@@ -264,6 +266,9 @@ function buildHoldOptions() {
       opts.map(h => `<option value="${h.id}">${h.label}</option>`).join('');
     if (opts.find(h => h.id === cur)) sel.value = cur;
   });
+  /* 卸行李的艙位：新機型沒有的艙清掉 */
+  _off.forEach(o => { if (o.hold && !holds.find(h => h.id === o.hold)) o.hold = ''; });
+  if (document.getElementById('offList')) renderOffRows();
 }
 
 /* ── 輔助 ── */
@@ -271,8 +276,61 @@ function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'
 function round1(n) { return Math.round(n * 10) / 10; }
 function v(id)     { return parseFloat(document.getElementById(id).value) || 0; }
 
+/* ── 卸行李（Offload）──
+   從選的艙扣件數、扣實重；原本分配好的件數不重新分配。
+   勾 TRANSIT = 卸的是轉機行李，轉機件數／重量也跟著扣 */
+let _off = [];   // [{ hold, pcs, kg, tr }]
+function offRows()  { return _off.map(o => ({ hold: o.hold || '', pcs: parseFloat(o.pcs) || 0, kg: parseFloat(o.kg) || 0, tr: !!o.tr })); }
+function offSum(f)  { return offRows().filter(f).reduce((a, o) => ({ pcs: a.pcs + o.pcs, kg: round1(a.kg + o.kg) }), { pcs: 0, kg: 0 }); }
+function offAll()   { return offSum(o => o.hold); }   // 沒選艙位的不算（紅框提醒選艙）
+function offIn(id)  { return offSum(o => o.hold && o.hold === id); }
+function offTr()    { return offSum(o => o.tr); }
+/* 分配用的行李數＝報到總數（卸行李不重新分配，只從各艙扣） */
+function bagPcs() { return v('totalPcs'); }
+function bagKg()  { return v('totalKg'); }
+function offRowHtml(i) {
+  const o = _off[i];
+  const opts = AC[curAc].holds.map(h => `<option value="${h.id}"${h.id === o.hold ? ' selected' : ''}>${h.label}</option>`).join('');
+  return `<div class="special-item off-item">
+    <div class="si-top">
+      <div class="si-label"><span class="row-label">OFFLOAD ${_off.length > 1 ? i + 1 : ''}</span></div>
+      <button class="off-tr${o.tr ? ' on' : ''}" type="button" onclick="setOff(${i},'tr',${!o.tr})" aria-pressed="${!!o.tr}">TRANSIT</button>
+      <button class="cargo-del" type="button" onclick="removeOff(${i})" aria-label="Remove offload ${i + 1}">✕</button>
+      <select class="si-select${!o.hold && (parseFloat(o.pcs) > 0 || parseFloat(o.kg) > 0) ? ' need-hold' : ''}" onchange="setOff(${i},'hold',this.value)"><option value="">— Hold</option>${opts}</select>
+    </div>
+    <div class="si-nums">
+      <div class="si-field"><div class="si-field-label">PCS</div><input class="si-input" type="text" inputmode="numeric" placeholder="0" value="${esc(o.pcs || '')}" oninput="setOff(${i},'pcs',this.value)"></div>
+      <div class="si-field${parseFloat(o.pcs) > 0 && !(parseFloat(o.kg) > 0) ? ' invalid' : ''}"><div class="si-field-label">KG</div><input class="si-input" type="text" inputmode="decimal" placeholder="0" value="${esc(o.kg || '')}" oninput="setOff(${i},'kg',this.value)"></div>
+    </div>
+  </div>`;
+}
+function renderOffRows() {
+  document.getElementById('offList').innerHTML = _off.map((_, i) => offRowHtml(i)).join('');
+  const a = offAll();
+  document.getElementById('offSum').textContent = a.pcs || a.kg ? `−${a.pcs} PCS / −${a.kg} KG` : '';
+}
+function addOff()      { _off.push({ hold: '', pcs: '', kg: '' }); renderOffRows(); onSpecialChange(); }
+function removeOff(i)  { _off.splice(i, 1); renderOffRows(); onSpecialChange(); }
+function setOff(i, k, val) {
+  _off[i][k] = val;
+  /* 勾轉機：艙位沒選時自動帶轉機艙 */
+  if (k === 'tr' && val && !_off[i].hold) _off[i].hold = document.getElementById('transit-hold').value;
+  if (k === 'hold' || k === 'tr') renderOffRows();
+  else {   // 打字中不重畫整列（會失去游標），只更新 KG 紅框與合計
+    const row = document.querySelectorAll('#offList .off-item')[i];
+    const o = _off[i];
+    if (row) {
+      row.querySelectorAll('.si-field')[1].classList.toggle('invalid', parseFloat(o.pcs) > 0 && !(parseFloat(o.kg) > 0));
+      row.querySelector('select').classList.toggle('need-hold', !o.hold && (parseFloat(o.pcs) > 0 || parseFloat(o.kg) > 0));
+    }
+    const a = offAll();
+    document.getElementById('offSum').textContent = a.pcs || a.kg ? `−${a.pcs} PCS / −${a.kg} KG` : '';
+  }
+  onSpecialChange();
+}
+
 function avgWeight() {
-  const pcs = v('totalPcs'), kg = v('totalKg');
+  const pcs = bagPcs(), kg = bagKg();
   return pcs ? round1(kg / pcs) : null;
 }
 
@@ -400,7 +458,8 @@ function onCargoLoaded() {
 /* ── 總重合計 ── */
 function updateWeightSummary() {
   const sp     = getSpecials();
-  const bagsKg = v('totalKg');
+  const off    = offAll();
+  const bagsKg = round1(Math.max(0, v('totalKg') - off.kg));   // 扣掉卸下的行李
   /* 貨物只裝一部分時，總重改算已裝的重量 */
   const cargoKg = sp.cargo.reduce((sum, c) => sum + c.kg, 0);
   const extraKg = sp.crew.kg + sp.rush.kg + sp.toolbox.kg + sp.trash.kg + cargoKg; // 轉機不加（已含在出發行李）
@@ -410,6 +469,9 @@ function updateWeightSummary() {
   if (!hasAny) { document.getElementById('weightSummary').style.display = 'none'; return; }
 
   document.getElementById('ws-bags').textContent  = bagsKg ? bagsKg + ' KG' : '—';
+  document.getElementById('ws-off-row').style.display = off.pcs || off.kg ? '' : 'none';
+  document.getElementById('ws-off-label').textContent = `Offload ${off.pcs} PCS (already deducted)`;
+  document.getElementById('ws-off').textContent = `−${off.kg} KG`;
   document.getElementById('ws-total').textContent = total + ' KG';
 
   const showRow = (rowId, valId, kg) => {
@@ -459,7 +521,7 @@ function onSpecialChange() {
 
 /* ── 計算分配 ── */
 function calcDistribution() {
-  const totalPcs = v('totalPcs');
+  const totalPcs = bagPcs();
   if (!totalPcs) return;
 
   const sp      = getSpecials();
@@ -505,7 +567,7 @@ function calcDistribution() {
 /* ── 渲染結果 ── */
 function renderResult() {
   const avg      = avgWeight() || 0;
-  const totalPcs = v('totalPcs');
+  const totalPcs = bagPcs();
   const assigned = Object.values(holdPcs).reduce((a, b) => a + b, 0);
   const remain   = totalPcs - assigned;
   const sp       = getSpecials();   // 貨物 kg 已是實際裝上機的重量（只裝一部分時為已裝重量）
@@ -524,7 +586,7 @@ function renderResult() {
 
   /* 件數全部分配完時，件數最少的有行李艙（非 nodist）用總重減法算，吸收四捨五入誤差；
      還有未分配件數時一律件數 × 平均重，避免把沒分配的重量算進最後一艙 */
-  const totalKg     = v('totalKg');
+  const totalKg     = bagKg();
   /* 轉機行李單獨放一艙（該艙件數剛好等於轉機件數，沒混一般行李）：那艙行李重量用轉機實重，
      其他艙改用扣掉轉機後的出發行李平均重；有混到一般行李就照原本平均重算 */
   const tHold        = sp.transit.hold;
@@ -553,8 +615,11 @@ function renderResult() {
   if (lastHold) holdKg[lastHold.id] = avg ? Math.max(0, totalKg - usedKg) : 0;
 
   AC[curAc].holds.forEach((h, i) => {
-    const pcs     = holdPcs[h.id] || 0;
+    const pcs     = holdPcs[h.id] || 0;          // 卸之前裝的件數
+    const off     = offIn(h.id);                  // 從這艙卸下的
+    const netPcs  = Math.max(0, pcs - off.pcs);
     const kg      = holdKg[h.id] ?? 0;
+    const netKg   = Math.max(0, round1(kg - off.kg));
     /* 該艙特殊項目（轉機已含在行李件數內，不另外加） */
     const holdCargo = sp.cargo.filter(c => c.hold === h.id);
     const spItems = [
@@ -565,7 +630,7 @@ function renderResult() {
       ...holdCargo.map(c => ({ label: c.name, s: c, cargo: true })),
     ].filter(x => x.s.hold === h.id && x.s.kg > 0);
     const spKg    = round1(spItems.reduce((sum, x) => sum + x.s.kg, 0));
-    const holdTotal = round1(kg + spKg);
+    const holdTotal = round1(netKg + spKg);
     const hasTransit = sp.transit.hold === h.id && sp.transit.pcs > 0;
 
     /* 特殊項目 tags */
@@ -573,7 +638,9 @@ function renderResult() {
       sp.crew.hold    === h.id && (sp.crew.pcs    > 0 || sp.crew.kg    > 0) ? `<span class="extra-tag">Crew ${sp.crew.pcs||'—'} pcs / ${sp.crew.kg||'—'} KG</span>` : '',
       sp.rush.hold    === h.id && (sp.rush.pcs    > 0 || sp.rush.kg    > 0) ? `<span class="extra-tag">Rush ${sp.rush.pcs||'—'} pcs / ${sp.rush.kg||'—'} KG</span>` : '',
       sp.toolbox.hold === h.id && (sp.toolbox.pcs > 0 || sp.toolbox.kg > 0) ? `<span class="extra-tag">Toolbox ${sp.toolbox.pcs||'—'} pcs / ${sp.toolbox.kg||'—'} KG</span>` : '',
-      hasTransit ? `<span class="extra-tag transit">Transit ${sp.transit.pcs} pcs${sp.transit.kg ? ' / '+sp.transit.kg+' KG' : ''} (fixed)</span>` : '',
+      off.pcs || off.kg ? `<span class="extra-tag off">Offload −${off.pcs} pcs / −${off.kg} KG${off.pcs > pcs ? ' · more than loaded' : ''}</span>` : '',
+      hasTransit ? (() => { const t = offTr(); const tp = Math.max(0, sp.transit.pcs - t.pcs), tk = Math.max(0, round1(sp.transit.kg - t.kg));
+        return `<span class="extra-tag transit">Transit ${tp} pcs${sp.transit.kg ? ' / '+tk+' KG' : ''} (fixed)${t.pcs ? ` · offload −${t.pcs}` : ''}</span>`; })() : '',
       sp.trash.hold === h.id ? `<span class="extra-tag">Garbage${sp.trash.pcs > 0 ? ' '+sp.trash.pcs+' pcs' : ''}${sp.trash.kg ? ' / '+sp.trash.kg+' KG' : ''}</span>` : '',
       ...holdCargo.filter(c => c.allKg > 0).map(c => `<span class="extra-tag cargo">${esc(c.name)} ${c.cl ? `loaded ${c.cl.loaded} / ${c.cl.pcs} PCS · ${c.cl.loadedKg} KG` : `${c.allKg} KG`}</span>`),
     ].filter(Boolean).join('');
@@ -595,14 +662,14 @@ function renderResult() {
         <div class="hold-input-wrap">
           <div class="hold-input-label">PCS</div>
           <input class="hold-input ${inputCls}" type="text" inputmode="numeric"
-            value="${pcs || ''}" placeholder="0" data-hold="${h.id}"
+            value="${netPcs || ''}" placeholder="0" data-hold="${h.id}"
             onchange="onHoldInput(this)">
         </div>
         ${(()=>{
           const hasBags = pcs && avg;
           if (!hasBags && !spKg) return '<div class="hold-calc"></div>';
           /* 總式：行李 + 各特殊項目 */
-          const terms = [hasBags ? kg : null, ...spItems.map(x => x.s.kg)].filter(t => t != null);
+          const terms = [hasBags ? netKg : null, ...spItems.map(x => x.s.kg)].filter(t => t != null);
           const sumLine = terms.length > 1 ? `<div class="hold-calc-sub">= ${terms.join(' + ')}</div>` : '';
           /* 明細：行李怎麼算、每項特殊項目各多少 */
           const bagLine = hasBags
@@ -613,7 +680,8 @@ function renderResult() {
                   : `Bags ${pcs}×${bagAvg} = ${kg}`)
             : '';
           const spLines = spItems.map(x => x.cargo ? `<span class="cargo-line">${esc(x.label)} ${x.s.cl ? `loaded ${x.s.cl.loaded} PCS = ${x.s.kg}` : x.s.kg}</span>` : `${x.label} ${x.s.kg}`);
-          const detail = [bagLine, ...spLines].filter(Boolean).join('<br>');
+          const offLine = hasBags && (off.pcs || off.kg) ? `<span class="off-line">Offload −${off.pcs} pcs −${off.kg} = ${netKg}</span>` : '';
+          const detail = [bagLine, offLine, ...spLines].filter(Boolean).join('<br>');
           return `<div class="hold-calc">
             <div class="hold-calc-kg">${holdTotal} KG</div>
             ${sumLine}
@@ -629,7 +697,7 @@ function renderResult() {
 
 function onHoldInput(el) {
   const holdId = el.dataset.hold;
-  holdPcs[holdId] = parseFloat(el.value) || 0;
+  holdPcs[holdId] = (parseFloat(el.value) || 0) + offIn(holdId).pcs;   // 畫面是卸完的件數，內部存卸之前的
   const h = AC[curAc].holds.find(x => x.id === holdId);
   el.className = 'hold-input ' + (h && h.badge === 'aft' ? 'aft' : '');
   renderResult();
@@ -678,6 +746,8 @@ function resetForm() {
   holdPcs = {};
   _acUndo = null;
   _cgo = null;
+  _off = [];
+  renderOffRows();
   renderCargoRows([{}]);
   document.getElementById('avgHint').textContent = 'Enter total pieces and weight';
   document.getElementById('weightSummary').style.display = 'none';
@@ -1540,7 +1610,7 @@ function lsUpdateSum() {
   const act = document.querySelector('#ldmFlightList .ldm-flight-item.active');
   lsSetSum('sumFlight', act ? act.dataset.flight : '—', act ? '' : 'nil');
   lsSetSum('sumType', curAc);
-  const pcs = v('totalPcs');
+  const pcs = v('totalPcs') ? Math.max(0, v('totalPcs') - offAll().pcs) : 0;
   lsSetSum('sumBags', pcs ? String(pcs) : '—', pcs ? '' : 'nil');
   const rv = document.getElementById('remainVal').textContent.trim();
   const ok = /✓/.test(rv);

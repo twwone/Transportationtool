@@ -184,10 +184,19 @@
     <div class="avg-hint" id="avgHint">Enter total pieces and weight</div>
   </div>
 
+  <!-- 卸行李（Offload）：每筆選艙位＋件數＋實重，只從那艙扣，原本分配好的件數不重新分配；
+       勾 TRANSIT 代表卸的是轉機行李，轉機件數也跟著扣。出發行李總數維持報到數字不用自己減。列由 renderOffRows() 產生 -->
+  <div class="card off-card" data-tab="bags" style="animation-delay:.05s">
+    <div class="card-title"><span>OFFLOAD</span><span class="off-sum" id="offSum"></span></div>
+    <div id="offList"></div>
+    <button class="cargo-add-btn off-add-btn" type="button" onclick="addOff()">− OFFLOAD BAGS</button>
+  </div>
+
   <!-- 總重合計 -->
   <div class="weight-summary" id="weightSummary" data-tab="result" style="display:none">
     <div class="ws-title">TOTAL LOAD</div>
     <div class="ws-row"><span class="ws-label">Departure bags (incl. transit)</span><span class="ws-val" id="ws-bags">— KG</span></div>
+    <div class="ws-row off" id="ws-off-row" style="display:none"><span class="ws-label" id="ws-off-label">Offload</span><span class="ws-val" id="ws-off">— KG</span></div>
     <div class="ws-row" id="ws-crew-row"  style="display:none"><span class="ws-label">Crew bag</span><span class="ws-val" id="ws-crew">— KG</span></div>
     <div class="ws-row" id="ws-rush-row"  style="display:none"><span class="ws-label">Rush bag</span><span class="ws-val" id="ws-rush">— KG</span></div>
     <div class="ws-row" id="ws-toolbox-row" style="display:none"><span class="ws-label">Toolbox</span><span class="ws-val" id="ws-toolbox">— KG</span></div>
