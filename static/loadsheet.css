@@ -495,7 +495,7 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .info td { height:44px; }
 .lir-sheet .chk { font-size:8.5px; display:flex; align-items:center; gap:4px; padding:1px 6px; }
 .lir-sheet .box { width:10px; height:10px; border:1.2px solid #111; display:inline-flex; align-items:center; justify-content:center; flex:none; }
-.lir-sheet .box b { color:#1a56db; font-size:12px; line-height:1; }
+.lir-sheet .box b { color:#1a56db; font-size:15px; line-height:1; }
 .lir-sheet .slots { display:grid; align-items:end; margin-top:auto; padding:0 4px 1px; }
 .lir-sheet .slots.s3 { grid-template-columns:1fr auto 1fr auto 1fr; }
 .lir-sheet .slots.s2 { grid-template-columns:1fr auto 1fr; }
@@ -542,10 +542,10 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .remark b { font-size:9px; }
 .lir-sheet .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:18px; }
 /* 自動填的值：藍；回程班號／目的地（預設值可改）：橘 */
-.lir-sheet .val { font:700 14px "Courier New", ui-monospace, monospace; color:#1a56db; padding:0 8px 2px; }
+.lir-sheet .val { font:700 19px "Courier New", ui-monospace, monospace; color:#1a56db; padding:0 8px 2px; }
 .lir-sheet .val.me { color:#d97706; }
-.lir-sheet .val.big { font-size:20px; padding:0; }
-.lir-sheet .val.code2 { font-size:12px; padding:0 2px; }
+.lir-sheet .val.big { font-size:28px; padding:0; }
+.lir-sheet .val.code2 { font-size:16px; padding:0 2px; line-height:1.15; }
 .lir-f[hidden] { display:none; }
 .lir-f input#lirLp { width:150px; }
 
@@ -594,5 +594,11 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .k-codes { font-size:9px; font-weight:700; padding:10px 14px; line-height:1.6; }
 .lir-sheet .k-foot { display:flex; justify-content:flex-end; align-items:flex-end; gap:10px; margin-top:4px; font-size:9px; }
 .lir-sheet .k-pilot { background:#111; color:#fff; font-weight:700; padding:2px 8px; }
-.lir-sheet.ak .val.big { font-size:19px; }
-.lir-sheet.ak .val.code2 { font-size:11px; }
+.lir-sheet.ak .val.big { font-size:26px; }
+.lir-sheet.ak .val.code2 { font-size:15px; }
+/* 字放大後欄寬固定：五個艙位一樣寬，代碼太長就換行 */
+.lir-sheet .load, .lir-sheet .k-load { table-layout:fixed; }
+.lir-sheet .load td.blank { width:135px; }
+.lir-sheet .load td.c .val, .lir-sheet .k-load td.k-c .val { overflow-wrap:anywhere; }
+/* DEPARTURE 列底下留 DOOR 標籤的位置，代碼換行也不會壓到 */
+.lir-sheet .load tr:last-child td.c, .lir-sheet .load tr:last-child td.tot { padding:4px 2px 18px; }
