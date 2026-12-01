@@ -1727,10 +1727,15 @@ function lirActive() {
   return act ? act.dataset.flight : '';
 }
 function lirIsFd(fl) { return /^FD/i.test(fl || ''); }
+function lirIsAk(fl) { return /^AK/i.test(fl || ''); }
 function lirSyncBtn() {
   const b = document.getElementById('lirBtn');
-  if (b) b.hidden = !lirIsFd(lirActive());
+  if (b) b.hidden = !(lirIsFd(lirActive()) || lirIsAk(lirActive()));
 }
+/* Load planner 名字（AK LIR）：輸入一次存在本機 */
+const LIR_LP_KEY = 'loadsheet_lir_lp';
+function lirLp() { try { return localStorage.getItem(LIR_LP_KEY) || ''; } catch (e) { return ''; } }
+function lirSetLp(val) { try { localStorage.setItem(LIR_LP_KEY, val.trim().toUpperCase()); } catch (e) {} lirRender(); }
 /* 回程班號預設來的班號 +1（FD230 → FD231），目的地預設來的那一站；改過的照存（以來的班號＋日期為鍵） */
 function lirOvKey() { return (_ldmDate || ldmDateStr(0)) + ':' + lirActive(); }
 function lirOvAll() { try { return JSON.parse(localStorage.getItem(LIR_OV_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -1746,6 +1751,7 @@ function lirDefaults() {
   const fl = lirActive();
   const m  = fl.match(/^([A-Z0-9]{2})(\d+)$/i);
   const f  = _ldmFlights.find(x => x.flight === fl) || {};
+  if (lirIsAk(fl)) return { flight: fl.toUpperCase(), dest: ((lirParsed() || {}).onward || '').toUpperCase() };
   return { flight: m ? m[1].toUpperCase() + (+m[2] + 1) : '', dest: (f.origin || '').toUpperCase() };
 }
 function lirDate() {
@@ -1756,7 +1762,8 @@ function lirParsed() { return _ldmParsed && _ldmParsed.flight === lirActive() ? 
 function lirReg() {
   const a = (lirParsed() || {}).aircraft || {};
   const r = (a.reg || '').toUpperCase();
-  return /^HS[A-Z]{3}$/.test(r) ? 'HS-' + r.slice(2) : r;
+  const m = r.match(/^(HS|9M|RP)([A-Z0-9]{3})$/);
+  return m ? m[1] + '-' + m[2] : r;
 }
 
 function lirData() {
@@ -1773,6 +1780,7 @@ function lirData() {
    .map(([n, s]) => `${n} ${s.pcs ? s.pcs + 'P' : ''}${s.pcs && s.kg ? ' / ' : ''}${s.kg ? s.kg + 'KG' : ''}${s.hold ? ' ' + H(s.hold) : ''}`);
   const ov = lirOv(), df = lirDefaults();
   return {
+    airline: lirIsAk(lirActive()) ? 'AK' : 'FD', lp: lirLp(),
     date: lirDate(), ac: curAc, reg: lirReg(),
     flight: ov.flight ?? df.flight, dest: ov.dest ?? df.dest,
     bags: [bagsPcs, bagsKg], cargo: [cargoPcs, cargoKg], si,
@@ -1781,6 +1789,13 @@ function lirData() {
   };
 }
 
+/* 出發艙位代碼：B 行李（含轉機）、D 組員行李、Rush、C 貨物、Garbage、Toolbox */
+function lirCodes(h) {
+  return [
+    h.bags ? `B×${h.bags}` : '', h.crew ? `D×${h.crew}` : '', h.rush != null ? `Rush${h.rush ? '×' + h.rush : ''}` : '', h.cargo ? `C×${h.cargo}` : '',
+    h.trash != null ? `Garbage${h.trash ? '×' + h.trash : ''}` : '', h.toolbox ? 'Toolbox' : '',
+  ].filter(Boolean).join(' ');
+}
 function lirHtml(d) {
   const V  = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
   const Ck = on => `<span class="box">${on ? '<b>✓</b>' : ''}</span>`;
@@ -1791,10 +1806,7 @@ function lirHtml(d) {
   const cols = ['HOLD5', 'HOLD4', 'HOLD3', 'HOLD2', 'HOLD1'];
   const hasHold = id => AC[d.ac].holds.some(h => h.id === id);
   const sum = round1(cols.reduce((n, id) => n + ((d.holds[id] || {}).kg || 0), 0));
-  const codes = h => [
-    h.bags ? `B×${h.bags}` : '', h.crew ? `D×${h.crew}` : '', h.rush != null ? `Rush${h.rush ? '×' + h.rush : ''}` : '', h.cargo ? `C×${h.cargo}` : '',
-    h.trash != null ? `Garbage${h.trash ? '×' + h.trash : ''}` : '', h.toolbox ? 'Toolbox' : '',
-  ].filter(Boolean).join(' ');
+  const codes = lirCodes;
   const row = (label, cellOf, tot) => `<tr><td class="rowh">${label}</td>${cols.map((id, i) => {
       const na = !hasHold(id);
       return `<td class="c${i === 0 ? ' first' : ''}${i === 4 ? ' last' : ''}${na ? ' na-x' : ''}">${id === 'HOLD2' ? '<span class="a321">FOR A321 ONLY</span>' : ''}${na ? '' : cellOf(id)}${label.includes('DEPARTURE') && ['HOLD5','HOLD4','HOLD1'].includes(id) ? '<span class="door">DOOR</span>' : ''}</td>`;
@@ -1865,9 +1877,80 @@ function lirHtml(d) {
   </div>`;
 }
 
+/* AK 紙本上的 A321 機身圖（機尾在左、機頭在右，5／4／3 後貨艙、2／1 前貨艙） */
+const LIR_AK_PLANE = '<svg viewBox="0 0 907 168" aria-hidden="true"> <path d="M17 51 C 30 44, 45 40, 60 37 C 95 31, 130 28, 160 27 L 752 26 C 790 27, 822 33, 842 40 C 860 47, 873 56, 877 66 C 878 72, 868 80, 852 86 C 820 95, 790 98, 752 99 L 202 103 C 160 102, 120 96, 90 86 C 60 76, 35 66, 17 58 C 12 56, 12 53, 17 51 Z" fill="#fff" stroke="#111" stroke-width="1.4"/> <path d="M20 55 L 124 60 L 84 49" fill="none" stroke="#111" stroke-width="1.2"/> <rect x="164" y="41" width="18" height="32" fill="#fff" stroke="#111" stroke-width="1.2"/> <rect x="349" y="46" width="16" height="27" fill="#fff" stroke="#111" stroke-width="1.2"/> <rect x="495" y="49" width="12" height="17" fill="#fff" stroke="#111" stroke-width="1.2"/> <rect x="512" y="49" width="12" height="17" fill="#fff" stroke="#111" stroke-width="1.2"/> <rect x="770" y="36" width="18" height="32" fill="#fff" stroke="#111" stroke-width="1.2"/> <path d="M812 52 L 836 50 C 842 50, 845 53, 842 56 L 816 57 C 811 57, 810 53, 812 52 Z" fill="#fff" stroke="#111" stroke-width="1.1"/> <rect x="197" y="81" width="32" height="20" fill="#ef4a24"/> <rect x="232" y="84" width="14" height="16" fill="#fff" stroke="#111" stroke-width="1.1"/> <rect x="248" y="81" width="44" height="20" fill="#ef4a24"/> <rect x="292" y="78" width="33" height="26" fill="#fff" stroke="#111" stroke-width="1.1" stroke-dasharray="3 2"/> <rect x="325" y="81" width="85" height="20" fill="#ef4a24"/> <rect x="580" y="70" width="84" height="24" fill="#ef4a24"/> <rect x="664" y="70" width="38" height="24" fill="#ef4a24"/> <line x1="664" y1="70" x2="664" y2="94" stroke="#7a2a16" stroke-width="1"/> <rect x="702" y="65" width="43" height="31" fill="#fff" stroke="#111" stroke-width="1.1" stroke-dasharray="3 2"/> <g stroke="#111" stroke-width="1.6"> <line x1="198" y1="118" x2="198" y2="150"/><line x1="259" y1="118" x2="259" y2="150"/><line x1="327" y1="118" x2="327" y2="150"/><line x1="412" y1="118" x2="412" y2="150"/> <line x1="585" y1="116" x2="585" y2="148"/><line x1="669" y1="116" x2="669" y2="148"/><line x1="749" y1="116" x2="749" y2="148"/> </g> <g font-family="Arial, sans-serif" font-weight="700" font-size="22" text-anchor="middle" fill="#111"> <text x="228" y="143">5</text><text x="293" y="143">4</text><text x="369" y="143">3</text> <text x="627" y="141">2</text><text x="709" y="141">1</text> </g> </svg>';
+/* AK（A321 LIR，MAA/GOP/F/001 Rev.01）：同一份資料換 AirAsia 版型 */
+function lirHtmlAk(d) {
+  const V = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
+  const cols = ['HOLD5', 'HOLD4', 'HOLD3', 'HOLD2', 'HOLD1'];
+  const hasHold = id => AC[d.ac].holds.some(h => h.id === id);
+  const sum = round1(cols.reduce((n, id) => n + ((d.holds[id] || {}).kg || 0), 0));
+  const arr = d.arrival, hn = id => 'h' + id.slice(4);
+  const row = (label, cellOf, tot) => `<tr><td class="k-rh">${label}</td>${cols.map(id => `<td class="k-c">${hasHold(id) ? cellOf(id) : ''}</td>`).join('')}<td class="k-c">${tot}</td></tr>`;
+  const head = '<tr><td class="k-rh k-none"></td><th>Cargo Compartment 5</th><th>Cargo Compartment 4</th><th>Cargo Compartment 3</th><th>Cargo Compartment 2</th><th>Cargo Compartment 1</th>';
+  const F = (lbl, v, cls = '') => `<span class="lbl">${lbl}</span>${v}`;
+  return `
+  <div class="k-internal">INTERNAL</div>
+  <table class="k-hdr"><tr>
+    <td class="k-logo"><span>AirAsia</span></td>
+    <td class="k-title">A321 Loading Instruction Report (LIR)</td>
+    <td class="k-rec"><div><b>Rec. No.:</b></div><div><b>Page:</b><span style="margin-left:40px">1 of 1</span></div></td>
+  </tr></table>
+  <div class="k-body">
+    <div>
+      <table class="k-info">
+        <tr><td colspan="3" style="width:50%">${F('DATE:', V(d.date))}</td><td colspan="3">${F('STATION:', V('TPE'))}</td></tr>
+        <tr><td colspan="3">${F('FLIGHT:', V(d.flight, 'me'))}</td><td colspan="3">${F('DESTINATION:', V(d.dest, 'me'))}</td></tr>
+        <tr><td colspan="2">${F('A/C REG:', V(d.reg))}</td><td colspan="4">${F('LOAD PLANNER NAME:', V(d.lp, 'me'))}</td></tr>
+        <tr><td colspan="2">${F('A/C REG.:', V(d.reg))}</td><td colspan="4">${F('PIC NAME:', '')}</td></tr>
+        <tr class="k-pax"><td colspan="2"><span class="lbl">ADULT:</span></td><td colspan="2"><span class="lbl">CHILD:</span></td><td colspan="2"><span class="lbl">INFANT:</span></td></tr>
+        <tr class="k-tob"><td colspan="2" style="width:30%"><span class="lbl">TOB:</span></td>
+          <td><span class="lbl">PAX ZONE OA<span class="k-max">(MAX: 102 PAX)</span></span></td>
+          <td colspan="2"><span class="lbl">PAX ZONE OB<span class="k-max">(MAX: 65 PAX)</span></span></td>
+          <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span></td></tr>
+        <tr class="k-tot"><td colspan="2">${F('TOTAL CARGO<br>(WEIGHT KG):', V(d.cargo[1] ? d.cargo[1] : '—'))}</td>
+          <td colspan="3">${F('TOTAL LUGGAGE<br>(PCS/WEIGHT KG):', d.bags[0] ? V(`${d.bags[0]}P / ${d.bags[1]}KG`) : '')}</td>
+          <td>${F('TOTAL WEIGHT:', sum ? V(sum) : '')}</td></tr>
+      </table>
+      <table class="k-si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
+      <div class="k-notes">* Please tick (√) at specific place<br>* If empty box, please indicate with a dash (-)</div>
+      <div class="k-ver">Sep 2019</div>
+    </div>
+    <div>
+      <div class="k-plane">${LIR_AK_PLANE}</div>
+      <table class="k-spec">
+        ${head}<th>TOTAL</th></tr>
+        <tr><td class="k-rh">VOL (m³)</td><td>5.92 m³</td><td>8.47 m³</td><td>14.56 m³</td><td>13.95 m³</td><td>8.86 m³</td><td>51.76 m³</td></tr>
+        <tr><td class="k-rh">SIZE (m)</td><td>3.24 (L) x 1.24 (H) x 2.63 (W)</td><td colspan="2">8.15 (L) x 1.24 (H) x 2.63 (W)</td><td colspan="2">8.15 (L) x 1.24 (H) x 2.63 (W)</td><td>-</td></tr>
+        <tr><td class="k-rh">DOOR (m)</td><td>.86 m x .94 m</td><td colspan="2">1.23 m x 1.82 m</td><td colspan="2">1.23 m x 1.82 m</td><td>-</td></tr>
+        <tr class="k-mx"><td class="k-rh">A321neo (kg)</td><td>MAX: 800 kg</td><td>MAX: 2,083 kg</td><td>MAX: 3,587 kg</td><td>MAX: 3,468 kg</td><td>MAX: 2,202 kg</td><td>12,140 kg</td></tr>
+      </table>
+      <table class="k-load">
+        ${head}<th class="k-tw">TOTAL WEIGHT</th></tr>
+        ${row('ARRIVAL LOAD', id => arr ? V(arr[hn(id)] ?? '', 'big') : '', arr ? V(arr.total ?? '', 'big') : '')}
+        ${row('LOADING<br>INSTRUCTIONS', id => V((d.holds[id] || {}).kg || 0, 'big'), sum ? V(sum, 'big') : '')}
+        ${row('DEPARTURE<br>LOAD', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(lirCodes(h), 'code2'); }, sum ? V(sum, 'big') : '')}
+      </table>
+      <div class="k-bottom">
+        <div class="k-sig"><div class="k-bh">SIGNATURE</div>
+          <p>THIS AIRCRAFT BEEN LOADED IN ACCORDANCE WITH THESE INSTRUCTION INCLUDING THE DEVIATIONS SHOWN ON THE REPORT. THE LOAD HAS BEEN SECURED IN ACCORDANCE WITH COMPANY REGULATIONS.</p>
+          <div class="k-two"><div>Load Planner Signature<div class="k-dots"></div>Time:</div><div>PIC Signature<div class="k-dots"></div>Time:</div></div></div>
+        <div><div class="k-bh">INFORMATION CODES</div>
+          <div class="k-codes">B - Baggage<br>C - Cargo<br>D - Crew Baggage<br>E - Equipment<br>F - F/C Baggage<br>J - Priority Bags<br>M - Mail<br>S - Sort</div></div>
+      </div>
+      <div class="k-foot"><span class="k-pilot">PILOT</span><span>MAA/GOP/F/001 Rev.01</span></div>
+    </div>
+  </div>`;
+}
+
 function lirRender() {
   const d = lirData();
-  document.getElementById('lirSheet').innerHTML = lirHtml(d);
+  const sheet = document.getElementById('lirSheet');
+  sheet.className = 'lir-sheet' + (d.airline === 'AK' ? ' ak' : '');
+  sheet.innerHTML = d.airline === 'AK' ? lirHtmlAk(d) : lirHtml(d);
+  const lp = document.getElementById('lirLp');
+  lp.closest('.lir-f').hidden = d.airline !== 'AK';
+  if (document.activeElement !== lp) lp.value = d.lp;
   const fl = document.getElementById('lirFlight'), ds = document.getElementById('lirDest');
   if (document.activeElement !== fl) fl.value = d.flight;
   if (document.activeElement !== ds) ds.value = d.dest;

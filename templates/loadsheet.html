@@ -237,6 +237,7 @@
   <div class="lir-bar">
     <label class="lir-f">FLIGHT<input id="lirFlight" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" oninput="lirSetOv('flight', this.value)"></label>
     <label class="lir-f">DEST<input id="lirDest" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="3" oninput="lirSetOv('dest', this.value)"></label>
+    <label class="lir-f" hidden>PLANNER<input id="lirLp" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" oninput="lirSetLp(this.value)"></label>
     <span class="lir-sp"></span>
     <button type="button" class="lir-btn" id="lirZoom" onclick="lirToggleZoom()">100%</button>
     <button type="button" class="lir-btn" onclick="closeLir()">CLOSE</button>

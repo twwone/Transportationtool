@@ -462,7 +462,7 @@ input::placeholder { color:#6f7276; }
 .lir-overlay { position:fixed; inset:0; z-index:420; background:#1d2024; display:none; flex-direction:column;
   padding:max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 .lir-overlay.open { display:flex; }
-.lir-bar { display:flex; align-items:center; gap:6px; padding:4px 0 6px; }
+.lir-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:4px 0 6px; }
 .lir-f { display:flex; align-items:center; gap:4px; color:var(--sub); font-size:0.7rem; font-weight:800; letter-spacing:0.05em; }
 .lir-f input { width:70px; padding:6px 6px; border-radius:4px; border:1px solid #535457; background:#2f2f2f; color:var(--amber);
   font:800 16px/1 ui-monospace, Menlo, monospace; text-transform:uppercase; }
@@ -546,3 +546,53 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .val.me { color:#d97706; }
 .lir-sheet .val.big { font-size:20px; padding:0; }
 .lir-sheet .val.code2 { font-size:12px; padding:0 2px; }
+.lir-f[hidden] { display:none; }
+.lir-f input#lirLp { width:150px; }
+
+/* AK A321 LIR（MAA/GOP/F/001）：填入的值一律置中，印好的欄位名稱留左上 */
+.lir-sheet.ak th { background:#c9cbcd; font-weight:700; }
+.lir-sheet .k-internal { text-align:right; font-size:8.5px; font-weight:700; font-style:italic; margin-bottom:2px; }
+.lir-sheet .k-hdr td { vertical-align:middle; }
+.lir-sheet .k-logo { width:120px; height:72px; text-align:center; }
+.lir-sheet .k-logo span { display:inline-flex; width:58px; height:58px; border-radius:50%; background:#e8202a; color:#fff; font:italic 700 13px Arial, sans-serif; align-items:center; justify-content:center; }
+.lir-sheet .k-title { font-size:20px; font-weight:700; text-align:center; }
+.lir-sheet .k-rec { width:250px; font-size:10px; padding:6px 8px; }
+.lir-sheet .k-rec div { display:flex; gap:10px; align-items:baseline; }
+.lir-sheet .k-rec div + div { margin-top:10px; }
+.lir-sheet .k-body { display:grid; grid-template-columns:370px 1fr; gap:0 12px; margin-top:8px; }
+.lir-sheet .k-info td, .lir-sheet .k-si td { position:relative; }
+.lir-sheet .k-info td { height:40px; }
+.lir-sheet .k-info tr.k-pax td { height:64px; }
+.lir-sheet .k-info tr.k-tob td { height:96px; }
+.lir-sheet .k-info tr.k-tot td { height:106px; }
+.lir-sheet .k-info td > .val { position:absolute; left:0; right:0; top:14px; bottom:0; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+.lir-sheet .k-info tr.k-tot td > .val { top:26px; }
+.lir-sheet .k-max { color:#d0021b; display:block; }
+.lir-sheet .k-si td { height:196px; border-top:0; text-align:center; }
+.lir-sheet .k-si td .lbl { text-align:left; }
+.lir-sheet .k-si td .val { padding:4px 0 0; }
+.lir-sheet .k-notes { font-size:8.5px; color:#d0021b; margin-top:4px; line-height:1.35; }
+.lir-sheet .k-ver { font-size:9px; margin-top:6px; }
+.lir-sheet .k-plane { border:1.5px solid #111; height:136px; position:relative; }
+.lir-sheet .k-plane svg { position:absolute; inset:4px 8px; width:calc(100% - 16px); height:calc(100% - 8px); }
+.lir-sheet .k-spec { margin-top:6px; }
+.lir-sheet .k-spec th, .lir-sheet .k-spec td { font-size:8px; text-align:center; vertical-align:middle; height:24px; }
+.lir-sheet .k-spec tr.k-mx td { height:34px; }
+.lir-sheet .k-rh { background:#c9cbcd; font-weight:700; font-size:9px; width:104px; text-align:center; vertical-align:middle; }
+.lir-sheet .k-rh.k-none { background:none; border-left:0; border-top:0; }
+.lir-sheet .k-load { margin-top:10px; }
+.lir-sheet .k-load th { font-size:8.5px; padding:4px 2px; }
+.lir-sheet .k-load th.k-tw { color:#d0021b; }
+.lir-sheet .k-load td.k-rh { color:#d0021b; font-size:9.5px; }
+.lir-sheet .k-load td.k-c { height:50px; text-align:center; vertical-align:middle; }
+.lir-sheet .k-bottom { display:grid; grid-template-columns:1fr 230px; margin-top:12px; border:1.5px solid #111; min-height:188px; }
+.lir-sheet .k-bottom > div + div { border-left:1.5px solid #111; }
+.lir-sheet .k-bh { background:#c9cbcd; font-size:9.5px; font-weight:700; text-align:center; padding:4px; border-bottom:1.5px solid #111; }
+.lir-sheet .k-sig p { margin:6px 10px 0; font-size:9px; font-weight:700; text-align:center; line-height:1.35; }
+.lir-sheet .k-two { display:grid; grid-template-columns:1fr 1fr; gap:30px; padding:26px 30px 10px; font-size:9px; font-weight:700; }
+.lir-sheet .k-dots { border-bottom:1.5px dotted #111; height:34px; margin:4px 0 6px; }
+.lir-sheet .k-codes { font-size:9px; font-weight:700; padding:10px 14px; line-height:1.6; }
+.lir-sheet .k-foot { display:flex; justify-content:flex-end; align-items:flex-end; gap:10px; margin-top:4px; font-size:9px; }
+.lir-sheet .k-pilot { background:#111; color:#fff; font-weight:700; padding:2px 8px; }
+.lir-sheet.ak .val.big { font-size:19px; }
+.lir-sheet.ak .val.code2 { font-size:11px; }
