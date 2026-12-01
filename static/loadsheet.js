@@ -40,6 +40,7 @@ function setCgoFromFlight(flight, raw) {
 const SYNCID_KEY  = 'loadsheet_syncid';
 let curAc   = 'A320';
 let holdPcs = {};
+let _lirHold = {};   // LIR 用：renderResult 每艙的 kg 總重、bags 行李件數、crew、trash、toolbox、cargo
 let _syncDebounce = null;
 let _pulling = false;   // 拉雲端期間不回推，本機舊資料才不會蓋掉雲端
 let _distSig = '';      // 上次分配時的轉機艙位與件數
@@ -606,6 +607,7 @@ function renderResult() {
 
   const list = document.getElementById('holdList');
   list.innerHTML = '';
+  _lirHold = {};
 
   /* 件數全部分配完時，件數最少的有行李艙（非 nodist）用總重減法算，吸收四捨五入誤差；
      還有未分配件數時一律件數 × 平均重，避免把沒分配的重量算進最後一艙 */
@@ -655,6 +657,13 @@ function renderResult() {
     const spKg    = round1(spItems.reduce((sum, x) => sum + x.s.kg, 0));
     const holdTotal = round1(netKg + spKg);
     const hasTransit = sp.transit.hold === h.id && sp.transit.pcs > 0;
+    _lirHold[h.id] = {
+      kg: holdTotal, bags: netPcs,
+      crew: sp.crew.hold === h.id ? sp.crew.pcs : 0,
+      trash: sp.trash.hold === h.id && (sp.trash.pcs > 0 || sp.trash.kg > 0) ? sp.trash.pcs : null,   // null = 這艙沒有垃圾
+      toolbox: sp.toolbox.hold === h.id && (sp.toolbox.pcs > 0 || sp.toolbox.kg > 0),
+      cargo: holdCargo.reduce((n, c) => n + (c.cl ? c.cl.loaded : c.pcs), 0),
+    };
 
     /* 特殊項目 tags */
     const tagItems = [
@@ -1633,6 +1642,7 @@ function lsSetSum(id, text, cls) { const b = document.getElementById(id); b.text
 function lsUpdateSum() {
   const act = document.querySelector('#ldmFlightList .ldm-flight-item.active');
   lsSetSum('sumFlight', act ? act.dataset.flight : '—', act ? '' : 'nil');
+  lirSyncBtn();
   lsSetSum('sumType', curAc);
   const pcs = v('totalPcs') ? Math.max(0, v('totalPcs') - offAll().pcs) : 0;
   lsSetSum('sumBags', pcs ? String(pcs) : '—', pcs ? '' : 'nil');
@@ -1707,3 +1717,184 @@ lsHeaderH();
   lsTab(t, true);
   lsUpdateSum();
 })();
+
+/* ── LIR（FD 航班）：用 RESULT 與 LDM 的資料填好 Loading Instruction/Report，讓人照抄到紙本 ── */
+let _lirFit  = true;     // true = 縮到螢幕寬；false = 原尺寸可捲動
+const LIR_OV_KEY = 'loadsheet_lir_ov';
+function lirActive() {
+  const act = document.querySelector('#ldmFlightList .ldm-flight-item.active');
+  return act ? act.dataset.flight : '';
+}
+function lirIsFd(fl) { return /^FD/i.test(fl || ''); }
+function lirSyncBtn() {
+  const b = document.getElementById('lirBtn');
+  if (b) b.hidden = !lirIsFd(lirActive());
+}
+/* 回程班號預設來的班號 +1（FD230 → FD231），目的地預設來的那一站；改過的照存（以來的班號＋日期為鍵） */
+function lirOvKey() { return (_ldmDate || ldmDateStr(0)) + ':' + lirActive(); }
+function lirOvAll() { try { return JSON.parse(localStorage.getItem(LIR_OV_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function lirOv() { return lirOvAll()[lirOvKey()] || {}; }
+function lirSetOv(k, val) {
+  const all = lirOvAll(), key = lirOvKey();
+  all[key] = { ...(all[key] || {}), [k]: val.trim().toUpperCase() };
+  const keys = Object.keys(all); if (keys.length > 40) delete all[keys[0]];
+  try { localStorage.setItem(LIR_OV_KEY, JSON.stringify(all)); } catch (e) {}
+  lirRender();
+}
+function lirDefaults() {
+  const fl = lirActive();
+  const m  = fl.match(/^([A-Z0-9]{2})(\d+)$/i);
+  const f  = _ldmFlights.find(x => x.flight === fl) || {};
+  return { flight: m ? m[1].toUpperCase() + (+m[2] + 1) : '', dest: (f.origin || '').toUpperCase() };
+}
+function lirDate() {
+  const [y, m, d] = (_ldmDate || ldmDateStr(0)).split('-');
+  return d + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][+m - 1] + y.slice(2);
+}
+function lirParsed() { return _ldmParsed && _ldmParsed.flight === lirActive() ? _ldmParsed.data : null; }
+function lirReg() {
+  const a = (lirParsed() || {}).aircraft || {};
+  const r = (a.reg || '').toUpperCase();
+  return /^HS[A-Z]{3}$/.test(r) ? 'HS-' + r.slice(2) : r;
+}
+
+function lirData() {
+  const sp = getSpecials(), off = offAll();
+  const bagsPcs = v('totalPcs') ? Math.max(0, v('totalPcs') - off.pcs) : 0;
+  const bagsKg  = v('totalKg') ? Math.max(0, round1(v('totalKg') - off.kg)) : 0;
+  const cg = sp.cargo.filter(c => c.allKg > 0 || c.pcs > 0);
+  const cargoPcs = cg.reduce((n, c) => n + (c.cl ? c.cl.loaded : c.pcs), 0);
+  const cargoKg  = round1(cg.reduce((n, c) => n + c.kg, 0));
+  const H = id => id.replace('HOLD', '@H');
+  const si = [
+    ['CREW BAG', sp.crew], ['RUSH BAG', sp.rush], ['GARBAGE', sp.trash], ['TOOLBOX', sp.toolbox],
+  ].filter(([, s]) => s.pcs > 0 || s.kg > 0)
+   .map(([n, s]) => `${n} ${s.pcs ? s.pcs + 'P' : ''}${s.pcs && s.kg ? ' / ' : ''}${s.kg ? s.kg + 'KG' : ''}${s.hold ? ' ' + H(s.hold) : ''}`);
+  const ov = lirOv(), df = lirDefaults();
+  return {
+    date: lirDate(), ac: curAc, reg: lirReg(),
+    flight: ov.flight ?? df.flight, dest: ov.dest ?? df.dest,
+    bags: [bagsPcs, bagsKg], cargo: [cargoPcs, cargoKg], si,
+    arrival: (lirParsed() || {}).arrival || null,
+    holds: _lirHold,
+  };
+}
+
+function lirHtml(d) {
+  const V  = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
+  const Ck = on => `<span class="box">${on ? '<b>✓</b>' : ''}</span>`;
+  const slot3 = '<div class="slots s3"><span></span><i>/</i><span></span><i>/</i><span></span><b>Adult</b><b></b><b>Child</b><b></b><b>Infant</b></div>';
+  const slot2 = ([p, k]) => `<div class="slots s2"><span>${p ? V(p) : ''}</span><i>/</i><span>${k ? V(k) : ''}</span><b>PCS</b><b></b><b>WEIGHT KG.</b></div>`;
+  const cell = (lbl, inner) => `<div class="cell"><span class="lbl">${lbl}</span>${inner}</div>`;
+  const a320 = d.ac === 'A320';
+  const cols = ['HOLD5', 'HOLD4', 'HOLD3', 'HOLD2', 'HOLD1'];
+  const hasHold = id => AC[d.ac].holds.some(h => h.id === id);
+  const sum = round1(cols.reduce((n, id) => n + ((d.holds[id] || {}).kg || 0), 0));
+  const codes = h => [
+    h.bags ? `B×${h.bags}` : '', h.crew ? `D×${h.crew}` : '', h.cargo ? `C×${h.cargo}` : '',
+    h.trash != null ? `Garbage${h.trash ? '×' + h.trash : ''}` : '', h.toolbox ? 'Toolbox' : '',
+  ].filter(Boolean).join(' ');
+  const row = (label, cellOf, tot) => `<tr><td class="rowh">${label}</td>${cols.map((id, i) => {
+      const na = !hasHold(id);
+      return `<td class="c${i === 0 ? ' first' : ''}${i === 4 ? ' last' : ''}${na ? ' na-x' : ''}">${id === 'HOLD2' ? '<span class="a321">FOR A321 ONLY</span>' : ''}${na ? '' : cellOf(id)}${label.includes('DEPARTURE') && ['HOLD5','HOLD4','HOLD1'].includes(id) ? '<span class="door">DOOR</span>' : ''}</td>`;
+    }).join('')}<td class="tot">${tot}</td></tr>`;
+  const arr = d.arrival;
+  const hn = id => 'h' + id.slice(4);
+  const notifRows = ['Spillable Battery on WCHC', 'Non Spillable Wet Battery or battery which comply with Special Provision A123 or A199',
+    'Non-removable Lithium Battery on WCHC', 'Removed Lithium Battery from WCHC', 'Barometer'];
+  const notoc = '<span class="chk"><span class="box"></span>Refer to NOTOC</span><span class="chk"><span class="box"></span>N/A</span>';
+  return `
+  <table class="hdr"><tr>
+    <td class="logo">Thai AirAsia</td>
+    <td class="title">LOADING INSTRUCTION/REPORT (LIR)</td>
+    <td class="formno"><div><span>FORM NO.</span><span>TAA/RGE/F/003</span></div><div><span>REV.</span><span>04 / 15MAR23</span></div></td>
+  </tr></table>
+  <div class="body">
+    <div>
+      <table class="info">
+        <tr><td colspan="3" style="width:50%">${cell('DATE:', V(d.date))}</td>
+            <td colspan="3"><span class="lbl">A/C TYPE:</span><span class="chk">${Ck(a320)}A320-200</span><span class="chk">${Ck(!a320)}A321-200</span></td></tr>
+        <tr><td colspan="3">${cell('FLIGHT NO.:', V(d.flight, 'me'))}</td><td colspan="3">${cell('A/C REG.:', V(d.reg))}</td></tr>
+        <tr><td colspan="2">${cell('ORIGIN STN:', V('TPE'))}</td><td colspan="2">${cell('DESTINATION:', V(d.dest, 'me'))}</td><td colspan="2">${cell('TOB', slot3)}</td></tr>
+        <tr><td colspan="2">${cell('PAX ZONE OA:', slot3)}</td><td colspan="2">${cell('PAX ZONE OB:', slot3)}</td><td colspan="2">${cell('PAX ZONE OC:', slot3)}</td></tr>
+        <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3">${cell('TOTAL CARGO:', slot2(d.cargo))}</td></tr>
+      </table>
+      <table class="si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
+      <table class="notif">
+        <tr><th colspan="2" class="grey" style="font-size:11px">SPECIAL NOTIFICATION:</th></tr>
+        <tr><th class="dark">Special Loading</th><th class="dark">Loaded Location</th></tr>
+        <tr><td>Dangerous Goods Cargo</td><td class="loc">${notoc}</td></tr>
+        <tr><td>Special Cargo</td><td class="loc">${notoc}</td></tr>
+        ${notifRows.map(t => `<tr><td>${t}</td><td class="loc"></td></tr>`).join('')}
+        <tr><td colspan="2" class="code"><b>INFORMATIONS CODE:</b><div class="g"><span>B - BAGGAGE</span><span>C - CARGO</span><span>D - CREW BAGGAGE</span><span>M - MAIL</span></div></td></tr>
+      </table>
+    </div>
+    <div>
+      <table class="lim">
+        <tr><td rowspan="2" class="blank"></td><th class="dark">BULK</th><th class="dark" colspan="2">AFT CARGO</th><th class="dark" colspan="2">FWD CARGO</th><th class="dark big" rowspan="2" style="width:115px">TOTAL</th></tr>
+        <tr><th class="dark">COMPARTMENT 5</th><th class="dark">COMPARTMENT 4</th><th class="dark">COMPARTMENT 3</th><th class="dark">COMPARTMENT 2</th><th class="dark">COMPARTMENT 1</th></tr>
+        <tr><td class="ac">A320 - 214/216 CEO<br>(180 SEAT)</td><td class="grey">MAX: 1,497 KG</td><td class="grey" rowspan="2">MAX: 2,110 KG</td><td class="grey" rowspan="2">MAX: 2,426 KG</td><td class="grey na" rowspan="2">NOT APPLICABLE<br>FOR A320</td><td class="grey" rowspan="2">MAX: 3,402 KG</td><td class="grey">9,435 KG</td></tr>
+        <tr><td class="ac">A320 - 251 NEO<br>A320 - 216 CEO<br>(186 SEAT)</td><td class="grey">MAX: 500 KG</td><td class="grey">8,438 KG</td></tr>
+        <tr><td class="ac">A321 NEO<br>(236 SEAT)</td><td class="grey">MAX: 800 KG</td><td class="grey">MAX: 2,083 KG</td><td class="grey">MAX: 3,587 KG</td><td class="grey">MAX: 3,468 KG</td><td class="grey">MAX: 2,202 KG</td><td class="grey">12,140 KG</td></tr>
+      </table>
+      <table class="load">
+        <tr><td rowspan="2" class="blank"></td><th class="dark">BULK</th><th class="dark" colspan="2">AFT CARGO</th><th class="dark" colspan="2">FWD CARGO</th><th class="dark" rowspan="2" style="font-size:12px;width:115px">TOTAL</th></tr>
+        <tr><th class="dark cmp">COMPARTMENT 5</th><th class="dark cmp">COMPARTMENT 4</th><th class="dark cmp">COMPARTMENT 3</th><th class="dark cmp">COMPARTMENT 2</th><th class="dark cmp">COMPARTMENT 1</th></tr>
+        ${row('ARRIVAL LOAD', id => arr ? V(arr[hn(id)] ?? '', 'big') : '', arr ? V(arr.total ?? '', 'big') : '')}
+        ${row('LOADING<br>INSTRUCTION', id => V((d.holds[id] || {}).kg || '—', 'big'), sum ? V(sum, 'big') : '')}
+        ${row('DEPARTURE<br>LOAD REPORT', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(codes(h), 'code2'); }, sum ? V(sum, 'big') : '')}
+      </table>
+      <div class="foot">
+        <div><div class="fh">PREPARED BY:</div>
+          <div class="fb"><p>Name and Signature of Load Planner / Load Sheet Agent</p>
+            <div class="sigrow" style="margin-top:26px">Signature:<span class="line"></span></div>
+            <div class="sigrow">Name:<span class="line"></span>Local Time:<span class="line" style="max-width:60px"></span></div></div>
+          <div class="remark"><b>REMARK:</b><br>- Please tick ( / ) at specific place.<br>- The empty box, shall be indicated with a dash (-) or N/A<br>- Shall be conducted cargo hold security check prior to loading</div></div>
+        <div><div class="fh">CARGO HOLD SECURITY CHECK:</div>
+          <div class="fb"><p>AIRCRAFT SECURITY CHECKED HAS BEEN CONDUCTED IN THE CARGO HOLD AND ADJACENT AREA. CONFIRMED THAT THERE IS NO SUSPICIOUS OR PROHIBITED ARTICLES PRESENTED. IN CASE WHERE ANY OF THE SUSPICIOUS OR PROHIBITED ARTICLES ARE OBSERVED, THE EXACT LOCATION OF THE SUSPICIOUS OR PROHIBITED ARTICLES SHALL BE IMMEDIATELY NOTIFY TO THE PILOT IN COMMAND / SECURITY STAFF.</p>
+            <div class="under" style="margin-top:auto">Signature of person responsible for loading</div></div></div>
+        <div><div class="fh">FINALIZED BY:</div>
+          <div class="fb"><p>THIS AIRCRAFT BEEN LOADED IN ACCORDANCE WITH THESE INSTRUCTION INCLUDING THE DEVIATIONS SHOWN ON THE REPORT.<br>THE LOAD HAS BEEN SECURED IN ACCORDANCE WITH COMPANY REGULATIONS.</p>
+            <p style="margin-top:10px">Name and Signature of loading supervisor or person responsible for loading:</p>
+            <div class="two"><div class="under">Name</div><div class="under">Signature</div></div>
+            <div class="sigrow" style="margin-top:22px">Accepted by:<span class="line"></span></div>
+            <div style="text-align:right;font-size:8.5px;margin-top:2px">Signature of PIC</div></div></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function lirRender() {
+  const d = lirData();
+  document.getElementById('lirSheet').innerHTML = lirHtml(d);
+  const fl = document.getElementById('lirFlight'), ds = document.getElementById('lirDest');
+  if (document.activeElement !== fl) fl.value = d.flight;
+  if (document.activeElement !== ds) ds.value = d.dest;
+  const p = lirParsed();
+  document.getElementById('lirNote').textContent = !p ? 'LDM not read yet — ARRIVAL LOAD and A/C REG left blank'
+    : !p.arrival ? 'ARRIVAL LOAD not found in the LDM — fill it by hand' : 'ARRIVAL LOAD from LDM: ' + (p.arrival.quote || '').replace(/\n/g, ' · ');
+  lirScale();
+}
+function lirScale() {
+  const wrap = document.getElementById('lirWrap'), sh = document.getElementById('lirSheet'), box = document.getElementById('lirBox');
+  if (!wrap || !sh) return;
+  /* FIT：電腦整張塞進畫面（寬高取小的）；手機（直拿或橫拿，畫面矮）只看寬度，往下捲 */
+  const sw = (wrap.clientWidth - 16) / sh.offsetWidth, shh = (wrap.clientHeight - 8) / sh.offsetHeight;
+  const s = _lirFit ? Math.min(1, sw, wrap.clientHeight >= 500 && wrap.clientWidth >= 600 ? shh : sw) : 1;
+  sh.style.transform = `scale(${s})`;
+  box.style.width  = sh.offsetWidth * s + 'px';
+  box.style.height = sh.offsetHeight * s + 'px';
+  document.getElementById('lirZoom').textContent = _lirFit ? '100%' : 'FIT';
+}
+function lirToggleZoom() { _lirFit = !_lirFit; lirScale(); }
+function openLir() {
+  if (!Object.keys(_lirHold).length && v('totalPcs')) renderResult();
+  document.getElementById('lirOverlay').classList.add('open');
+  lockScroll();
+  lirRender();
+}
+function closeLir() {
+  document.getElementById('lirOverlay').classList.remove('open');
+  unlockScroll();
+}
+window.addEventListener('resize', () => { if (document.getElementById('lirOverlay')?.classList.contains('open')) lirScale(); });

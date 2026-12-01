@@ -1220,7 +1220,13 @@ _LOADSHEET_PARSE_PROMPT = (
     "quote 照抄貨單的航班行與總計行。找不到出口貨單就整個 cargo 回 null；貨單寫 NIL 就回 "
     '{"nil":true}。格式：'
     '"cargo":{"lines":[{"awb":"618-12345675","pcs":3,"kg":45.5,"desc":"GARMENTS","dest":"KUL"}],'
-    '"total":{"pcs":3,"kg":45.5},"quote":"AK177/30NOV TPE-KUL\\nTOTAL 3 PCS 45.5 KG"}'
+    '"total":{"pcs":3,"kg":45.5},"quote":"AK177/30NOV TPE-KUL\\nTOTAL 3 PCS 45.5 KG"}\n'
+    "另外請回傳 arrival：飛機落地 TPE 時各貨艙的裝載重量（LIR 的 ARRIVAL LOAD）。"
+    "LDM 每個目的地一行，例如 '-TPE.75/0/0.T1318.1/76.3/1235.5/7.PAX/0/0'，T 後面是該站總重，"
+    "接著『艙位/重量』（1/76 是 1 艙 76 KG）。有多個目的地行時，同一艙的重量要加總；"
+    "h1～h5 是各艙重量，LDM 沒列的艙回 0，total 是所有目的地 T 值加總；照原文數字，不要推算；quote 照抄那幾行。"
+    "找不到就整個 arrival 回 null。格式："
+    '"arrival":{"h1":76,"h2":0,"h3":1235,"h4":0,"h5":7,"total":1318,"quote":"-TPE.75/0/0.T1318.1/76.3/1235.5/7"}'
 )
 
 
@@ -1288,6 +1294,28 @@ def _loadsheet_clean_cargo(raw) -> "dict | None":
     return {"nil": False, "lines": lines, "total": total, "quote": str(raw.get("quote") or "").strip()[:400]}
 
 
+def _loadsheet_clean_arrival(raw) -> "dict | None":
+    """LDM 落地時各艙重量（LIR ARRIVAL LOAD）：0 也是有效值，全部讀不到才回 None。"""
+    if not isinstance(raw, dict):
+        return None
+
+    def _n(x):
+        try:
+            n = float(str(x).replace(",", ""))
+        except (TypeError, ValueError):
+            return None
+        if n < 0:
+            return None
+        return int(n) if n.is_integer() else round(n, 1)
+
+    out = {f"h{i}": _n(raw.get(f"h{i}")) for i in range(1, 6)}
+    if all(v is None for v in out.values()):
+        return None
+    out["total"] = _n(raw.get("total"))
+    out["quote"] = str(raw.get("quote") or "").strip()[:300]
+    return out
+
+
 def _loadsheet_clean_item(raw) -> "dict | None":
     """整理 Gemini 回傳的單一項目：數字轉型、艙位格式檢查，沒有任何數值就當作沒有。"""
     if not isinstance(raw, dict):
@@ -1320,7 +1348,7 @@ def _loadsheet_parse(notion_id: str):
     if not items:
         return {"ldm_found": False}, None
 
-    cache_key = f"loadsheet:parse:v12:{notion_id}:{_asiaair_content_sig(items)}"
+    cache_key = f"loadsheet:parse:v13:{notion_id}:{_asiaair_content_sig(items)}"
     cached = _kv_get(cache_key)
     if isinstance(cached, dict) and "ldm_found" in cached:
         return cached, None
@@ -1362,6 +1390,7 @@ def _loadsheet_parse(notion_id: str):
         "onward":    str(raw.get("onward") or "").upper()[:3],
         "aircraft":  _loadsheet_clean_aircraft(raw.get("aircraft")),
         "cargo":     _loadsheet_clean_cargo(raw.get("cargo")),
+        "arrival":   _loadsheet_clean_arrival(raw.get("arrival")),
     }
     for key in _LOADSHEET_ITEMS:
         result[key] = _loadsheet_clean_item(raw.get(key))

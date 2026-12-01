@@ -225,10 +225,25 @@
     </div>
     <div class="section-label" id="resultLabel">Suggested distribution</div>
     <div id="holdList"></div>
+    <button type="button" class="lir-open-btn" id="lirBtn" hidden onclick="openLir()"><i class="bi bi-file-earmark-text"></i> LIR · LOADING INSTRUCTION/REPORT</button>
   </div>
   </div><!-- /ls-col-result -->
   </div><!-- /ls-cols -->
 
+</div>
+
+<!-- LIR（FD 航班）：照抄用 -->
+<div class="lir-overlay" id="lirOverlay">
+  <div class="lir-bar">
+    <label class="lir-f">FLIGHT<input id="lirFlight" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" oninput="lirSetOv('flight', this.value)"></label>
+    <label class="lir-f">DEST<input id="lirDest" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="3" oninput="lirSetOv('dest', this.value)"></label>
+    <span class="lir-sp"></span>
+    <button type="button" class="lir-btn" id="lirZoom" onclick="lirToggleZoom()">100%</button>
+    <button type="button" class="lir-btn" onclick="closeLir()">CLOSE</button>
+  </div>
+  <div class="lir-rot"><i class="bi bi-phone-landscape"></i> Turn the phone sideways for a bigger form, or tap 100%</div>
+  <div class="lir-note" id="lirNote"></div>
+  <div class="lir-wrap" id="lirWrap"><div class="lir-box" id="lirBox"><div class="lir-sheet" id="lirSheet"></div></div></div>
 </div>
 
 <!-- 圖片放大 Modal -->
