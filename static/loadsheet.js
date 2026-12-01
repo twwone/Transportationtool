@@ -502,7 +502,7 @@ function updateWeightSummary() {
   showRow('ws-trash-row',   'ws-trash',   sp.trash.kg);
   /* 每筆貨物一列；只裝一部分時另列一列刪除線的未裝重量 */
   document.getElementById('ws-cargo-rows').innerHTML = sp.cargo.filter(c => c.allKg > 0).map(c =>
-    `<div class="ws-row cargo"><span class="ws-label">${esc(c.name)}${c.cl ? ` loaded ${c.cl.loaded} / ${c.cl.pcs} PCS` : ''}</span><span class="ws-val">${c.kg} KG</span></div>`
+    `<div class="ws-row cargo"><span class="ws-label">${esc(c.name)}${c.cl ? ` loaded ${c.cl.loaded} / ${c.cl.pcs} PCS` : c.pcs > 0 ? ` ${c.pcs} PCS` : ''}</span><span class="ws-val">${c.kg} KG</span></div>`
     + (c.cl && c.cl.offPcs > 0 ? `<div class="ws-row cargo-off"><span class="ws-label">${esc(c.name)} not loaded ${c.cl.offPcs} PCS</span><span class="ws-val">${c.cl.offKg} KG</span></div>` : '')
   ).join('');
   document.getElementById('weightSummary').style.display = '';
@@ -660,7 +660,7 @@ function renderResult() {
       hasTransit ? (() => { const t = offTr(); const tp = Math.max(0, sp.transit.pcs - t.pcs), tk = Math.max(0, round1(sp.transit.kg - t.kg));
         return `<span class="extra-tag transit">Transit ${tp} pcs${sp.transit.kg ? ' / '+tk+' KG' : ''} (fixed)${t.pcs ? ` · offload −${t.pcs}` : ''}</span>`; })() : '',
       sp.trash.hold === h.id ? `<span class="extra-tag">Garbage${sp.trash.pcs > 0 ? ' '+sp.trash.pcs+' pcs' : ''}${sp.trash.kg ? ' / '+sp.trash.kg+' KG' : ''}</span>` : '',
-      ...holdCargo.filter(c => c.allKg > 0).map(c => `<span class="extra-tag cargo">${esc(c.name)} ${c.cl ? `loaded ${c.cl.loaded} / ${c.cl.pcs} PCS · ${c.cl.loadedKg} KG` : `${c.allKg} KG`}</span>`),
+      ...holdCargo.filter(c => c.allKg > 0).map(c => `<span class="extra-tag cargo">${esc(c.name)} ${c.cl ? `loaded ${c.cl.loaded} / ${c.cl.pcs} PCS · ${c.cl.loadedKg} KG` : `${c.pcs > 0 ? c.pcs + ' PCS · ' : ''}${c.allKg} KG`}</span>`),
     ].filter(Boolean).join('');
 
     /* 超過艙位件數／重量上限不標紅，照常顯示（上限只用在自動分配） */
@@ -697,7 +697,7 @@ function renderResult() {
                   ? `Bags ${totalKg}−${usedKg} = ${kg}`
                   : `Bags ${pcs}×${bagAvg} = ${kg}`)
             : '';
-          const spLines = spItems.map(x => x.cargo ? `<span class="cargo-line">${esc(x.label)} ${x.s.cl ? `loaded ${x.s.cl.loaded} PCS = ${x.s.kg}` : x.s.kg}</span>` : `${x.label} ${x.s.kg}`);
+          const spLines = spItems.map(x => x.cargo ? `<span class="cargo-line">${esc(x.label)} ${x.s.cl ? `loaded ${x.s.cl.loaded} PCS = ${x.s.kg}` : x.s.pcs > 0 ? `${x.s.pcs} PCS = ${x.s.kg}` : x.s.kg}</span>` : `${x.label} ${x.s.kg}`);
           const offLine = hasBags && (off.pcs || off.kg) ? `<span class="off-line">Offload −${off.pcs} pcs −${off.kg} = ${netKg}</span>` : '';
           const detail = [bagLine, offLine, ...spLines].filter(Boolean).join('<br>');
           return `<div class="hold-calc">
