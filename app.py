@@ -1411,6 +1411,80 @@ def loadsheet_parse_api(notion_id):
     return jsonify(result)
 
 
+_LOADSHEET_PAX_PROMPT = (
+    "這是航空公司報到系統 GoNow 的「Flight Summary」畫面照片（可能是斜拍螢幕、有摩爾紋）。請讀出：\n"
+    "- flight：標題列的航班，例如 'FD 231' 回 'FD231'；date：標題列日期原文，例如 '1Dec'\n"
+    "- Zone Counts 表：Total 列與每個分區列（1 (1-10)、2 (11-21)、3 (22-31) 或 3 (22-32)）的 Male、Female、Child、Total、Infant\n"
+    "- Baggage Counts 表 Total 列的 Weight（kg）與 Checked（件數）\n"
+    "照原文數字，看不清楚的欄位回 null，不要推算。嚴格以 JSON 回傳，不得輸出其他內容，格式：\n"
+    '{"found":true,"flight":"FD231","date":"1Dec",'
+    '"total":{"male":30,"female":78,"child":3,"infant":0,"total":111},'
+    '"zones":[{"zone":1,"rows":"1-10","male":5,"female":21,"child":0,"infant":0,"total":26},'
+    '{"zone":2,"rows":"11-21","male":17,"female":32,"child":3,"infant":0,"total":52},'
+    '{"zone":3,"rows":"22-31","male":8,"female":25,"child":0,"infant":0,"total":33}],'
+    '"bags":{"pcs":75,"kg":1108}}\n'
+    "照片不是 GoNow Flight Summary 就回 {\"found\":false}。"
+)
+
+
+def _ls_int0(x):
+    """人數：0 是有效值；讀不到回 None。"""
+    try:
+        n = float(str(x).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    return int(n) if n >= 0 and n.is_integer() else None
+
+
+@app.route("/api/loadsheet/pax", methods=["POST"])
+def loadsheet_pax_api():
+    """GoNow Flight Summary 照片 → 各分區人數與行李總數（LIR 旅客欄位用）。照片只在這次請求用，不存。"""
+    import base64 as _base64
+    body = request.get_json(silent=True) or {}
+    img = str(body.get("image") or "")
+    mime = str(body.get("mime") or "image/jpeg")
+    if mime not in ("image/jpeg", "image/png", "image/webp") or not img or len(img) > 4_000_000:
+        return jsonify({"error": "Photo missing or too large"}), 400
+    try:
+        _base64.b64decode(img, validate=True)
+    except Exception:
+        return jsonify({"error": "Invalid photo data"}), 400
+    api_key = os.environ.get("GEMINI_API_KEY", "")
+    if not api_key:
+        return jsonify({"error": "Gemini API key is not configured on the server"}), 503
+    resp, _, err_msg = _asiaair_call_gemini(api_key, [{"text": _LOADSHEET_PAX_PROMPT}, {"inline_data": {"mime_type": mime, "data": img}}])
+    if resp is None:
+        return jsonify({"error": err_msg or "AI recognition failed"}), 503
+    try:
+        text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            text = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
+        raw = _json.loads(text)
+    except Exception as e:
+        return jsonify({"error": f"Failed to parse AI response: {_safe_err(e)}"}), 503
+    if not isinstance(raw, dict) or not raw.get("found"):
+        return jsonify({"found": False})
+
+    def _row(r):
+        r = r if isinstance(r, dict) else {}
+        return {k: _ls_int0(r.get(k)) for k in ("male", "female", "child", "infant", "total")}
+
+    zones = []
+    for z in (raw.get("zones") or [])[:3]:
+        if isinstance(z, dict):
+            zones.append({"zone": _ls_int0(z.get("zone")), "rows": str(z.get("rows") or "")[:8], **_row(z)})
+    b = raw.get("bags") if isinstance(raw.get("bags"), dict) else {}
+    return jsonify({
+        "found": True,
+        "flight": _re.sub(r"[^A-Z0-9]", "", str(raw.get("flight") or "").upper())[:8],
+        "date": str(raw.get("date") or "")[:12],
+        "total": _row(raw.get("total")),
+        "zones": zones,
+        "bags": {"pcs": _ls_int0(b.get("pcs")), "kg": _ls_num(b.get("kg"))},
+    })
+
+
 @app.route("/api/loadsheet/state/<sync_id>")
 def loadsheet_state_get(sync_id):
     if not _valid_sync_id(sync_id):

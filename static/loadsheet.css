@@ -662,3 +662,37 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .z-rem { display:flex; justify-content:space-between; align-items:flex-end; margin-top:6px; font-size:11px; }
 .lir-sheet .z-rem span:first-child { color:#d0021b; font-weight:700; }
 .lir-sheet .z-pages { display:flex; justify-content:space-between; font-size:11px; margin-top:8px; padding-right:60px; }
+
+/* LIR 旅客人數面板（GoNow 照片／手動） */
+.lir-pax-btn { background:var(--btn-blue); color:#fff; border-color:#2f6f9c; }
+.pax-panel { position:absolute; inset:0; z-index:5; background:rgba(0,0,0,0.6); display:none; align-items:flex-start; justify-content:center;
+  padding:max(12px, env(safe-area-inset-top)) 10px 12px; overflow:auto; }
+.pax-panel.open { display:flex; }
+.pax-card { width:100%; max-width:420px; background:#2b2e33; border:1px solid #535457; border-radius:8px; padding:12px; color:#fff; box-shadow:0 12px 40px rgba(0,0,0,0.6); }
+.pax-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.pax-head b { font-size:0.86rem; letter-spacing:0.05em; }
+.pax-scan { display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 0; border-radius:6px; cursor:pointer;
+  font-size:0.9rem; font-weight:800; letter-spacing:0.05em; color:#fff; background:var(--btn-blue); border:1px solid #2f6f9c; }
+.pax-status { min-height:1.2em; margin:8px 0 6px; font-size:0.74rem; font-weight:700; color:var(--sub); }
+.pax-status.ok { color:var(--green); }
+.pax-status.warn { color:var(--amber); }
+.pax-status.busy { color:var(--cyan); }
+.pax-grid { width:100%; border-collapse:collapse; }
+.pax-grid th { font-size:0.7rem; color:var(--sub); padding:4px 2px; font-weight:800; }
+.pax-grid th small { display:block; font-size:0.6rem; font-weight:600; }
+.pax-grid td { padding:3px; font-size:0.78rem; font-weight:800; text-align:center; }
+.pax-grid td:first-child { text-align:left; color:var(--sub); width:64px; }
+.pax-grid input { width:100%; padding:8px 4px; border-radius:4px; border:1px solid #535457; background:#1d2024; color:var(--cyan);
+  font:800 17px/1 ui-monospace, Menlo, monospace; text-align:center; }
+.pax-grid .pax-tot td { color:var(--green); font:800 16px ui-monospace, Menlo, monospace; }
+.pax-grid .pax-tot td:first-child { font:800 0.78rem Arial, sans-serif; color:var(--sub); }
+.pax-grid .pax-bag td { padding-top:10px; }
+.pax-note { font-size:0.66rem; color:var(--sub); margin:6px 0 10px; line-height:1.4; }
+.pax-act { display:flex; gap:8px; justify-content:flex-end; }
+.pax-apply { background:var(--btn-blue); color:#fff; border-color:#2f6f9c; padding:8px 22px; }
+.lir-overlay { position:fixed; }
+.lir-sheet .z-tp { vertical-align:top; }
+.lir-sheet .z-tp .val { margin-top:24px; }
+.lir-sheet.z2 .z-pax td .val { font-size:20px; text-align:center; }
+.lir-sheet .k-info td > .val { pointer-events:none; }
+.lir-sheet .k-info tr.k-tob td > .val { top:34px; }

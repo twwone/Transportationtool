@@ -239,11 +239,31 @@
     <label class="lir-f">DEST<input id="lirDest" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="3" oninput="lirSetOv('dest', this.value)"></label>
     <label class="lir-f" hidden>PLANNER<input id="lirLp" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" oninput="lirSetLp(this.value)"></label>
     <span class="lir-sp"></span>
+    <button type="button" class="lir-btn lir-pax-btn" onclick="lirPaxOpen()"><i class="bi bi-people-fill"></i> PAX</button>
     <button type="button" class="lir-btn" id="lirZoom" onclick="lirToggleZoom()">100%</button>
     <button type="button" class="lir-btn" onclick="closeLir()">CLOSE</button>
   </div>
   <div class="lir-rot"><i class="bi bi-phone-landscape"></i> Turn the phone sideways for a bigger form, or tap 100%</div>
   <div class="lir-note" id="lirNote"></div>
+  <!-- 旅客人數：拍 GoNow 或從相簿選照片，AI 讀不到就自己填 -->
+  <div class="pax-panel" id="paxPanel" onclick="if(event.target===this)lirPaxClose()">
+    <div class="pax-card">
+      <div class="pax-head"><b>PASSENGERS · GoNow</b><button type="button" class="lir-btn" onclick="lirPaxClose()">CANCEL</button></div>
+      <label class="pax-scan"><i class="bi bi-camera-fill"></i> PHOTO / LIBRARY<input type="file" accept="image/*" hidden onchange="lirPaxFile(this)"></label>
+      <div class="pax-status" id="paxStatus"></div>
+      <table class="pax-grid" id="paxGrid">
+        <tr><th></th><th>ADULT<small>Male+Female</small></th><th>CHILD</th><th>INFANT</th></tr>
+        <tr><td>ZONE A</td><td><input data-z="0" data-k="a" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="0" data-k="c" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="0" data-k="i" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td></tr>
+        <tr><td>ZONE B</td><td><input data-z="1" data-k="a" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="1" data-k="c" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="1" data-k="i" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td></tr>
+        <tr><td>ZONE C</td><td><input data-z="2" data-k="a" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="2" data-k="c" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td><td><input data-z="2" data-k="i" type="text" pattern="[0-9]*" oninput="lirPaxTotals()"></td></tr>
+        <tr class="pax-tot"><td>TOTAL</td><td id="paxTa">—</td><td id="paxTc">—</td><td id="paxTi">—</td></tr>
+        <tr class="pax-tot"><td>TOB</td><td colspan="3" id="paxTp">—</td></tr>
+        <tr class="pax-bag"><td>BAGS</td><td><input id="paxBagPcs" type="text" pattern="[0-9]*" placeholder="PCS"></td><td colspan="2"><input id="paxBagKg" type="text" pattern="[0-9]*" placeholder="KG"></td></tr>
+      </table>
+      <div class="pax-note">Bags go into DEPARTURE BAGS and the holds are recomputed if the numbers change. Leave empty to keep yours.</div>
+      <div class="pax-act"><button type="button" class="lir-btn" onclick="lirPaxClear()">CLEAR</button><button type="button" class="lir-btn pax-apply" onclick="lirPaxApply()">APPLY</button></div>
+    </div>
+  </div>
   <div class="lir-wrap" id="lirWrap"><div class="lir-box" id="lirBox"><div class="lir-sheet" id="lirSheet"></div></div></div>
 </div>
 

@@ -1784,6 +1784,7 @@ function lirData() {
   return {
     airline: lirIsAk(lirActive()) ? 'AK' : lirIsZ2(lirActive()) ? 'Z2' : 'FD', lp: lirLp(),
     seats: (((lirParsed() || {}).aircraft) || {}).seats || null,
+    pax: lirPaxCalc(lirPax()),
     date: lirDate(), ac: curAc, reg: lirReg(),
     flight: ov.flight ?? df.flight, dest: ov.dest ?? df.dest,
     bags: [bagsPcs, bagsKg], cargo: [cargoPcs, cargoKg], si,
@@ -1802,7 +1803,8 @@ function lirCodes(h) {
 function lirHtml(d) {
   const V  = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
   const Ck = on => `<span class="box">${on ? '<b>✓</b>' : ''}</span>`;
-  const slot3 = '<div class="slots s3"><span></span><i>/</i><span></span><i>/</i><span></span><b>Adult</b><b></b><b>Child</b><b></b><b>Infant</b></div>';
+  const slot3 = r => `<div class="slots s3"><span>${r ? V(r.a) : ''}</span><i>/</i><span>${r ? V(r.c) : ''}</span><i>/</i><span>${r ? V(r.i) : ''}</span><b>Adult</b><b></b><b>Child</b><b></b><b>Infant</b></div>`;
+  const px = d.pax;
   const slot2 = ([p, k]) => `<div class="slots s2"><span>${p ? V(p) : ''}</span><i>/</i><span>${k ? V(k) : ''}</span><b>PCS</b><b></b><b>WEIGHT KG.</b></div>`;
   const cell = (lbl, inner) => `<div class="cell"><span class="lbl">${lbl}</span>${inner}</div>`;
   const a320 = d.ac === 'A320';
@@ -1831,8 +1833,8 @@ function lirHtml(d) {
         <tr><td colspan="3" style="width:50%">${cell('DATE:', V(d.date))}</td>
             <td colspan="3"><span class="lbl">A/C TYPE:</span><span class="chk">${Ck(a320)}A320-200</span><span class="chk">${Ck(!a320)}A321-200</span></td></tr>
         <tr><td colspan="3">${cell('FLIGHT NO.:', V(d.flight, 'me'))}</td><td colspan="3">${cell('A/C REG.:', V(d.reg))}</td></tr>
-        <tr><td colspan="2">${cell('ORIGIN STN:', V('TPE'))}</td><td colspan="2">${cell('DESTINATION:', V(d.dest, 'me'))}</td><td colspan="2">${cell('TOB', slot3)}</td></tr>
-        <tr><td colspan="2">${cell('PAX ZONE OA:', slot3)}</td><td colspan="2">${cell('PAX ZONE OB:', slot3)}</td><td colspan="2">${cell('PAX ZONE OC:', slot3)}</td></tr>
+        <tr><td colspan="2">${cell('ORIGIN STN:', V('TPE'))}</td><td colspan="2">${cell('DESTINATION:', V(d.dest, 'me'))}</td><td colspan="2">${cell('TOB', slot3(px && px.t))}</td></tr>
+        <tr><td colspan="2">${cell('PAX ZONE OA:', slot3(px && px.z[0]))}</td><td colspan="2">${cell('PAX ZONE OB:', slot3(px && px.z[1]))}</td><td colspan="2">${cell('PAX ZONE OC:', slot3(px && px.z[2]))}</td></tr>
         <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3">${cell('TOTAL CARGO:', slot2(d.cargo))}</td></tr>
       </table>
       <table class="si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
@@ -1892,6 +1894,7 @@ function lirHtmlAk(d) {
   const row = (label, cellOf, tot) => `<tr><td class="k-rh">${label}</td>${cols.map(id => `<td class="k-c">${hasHold(id) ? cellOf(id) : ''}</td>`).join('')}<td class="k-c">${tot}</td></tr>`;
   const head = '<tr><td class="k-rh k-none"></td><th>Cargo Compartment 5</th><th>Cargo Compartment 4</th><th>Cargo Compartment 3</th><th>Cargo Compartment 2</th><th>Cargo Compartment 1</th>';
   const F = (lbl, v, cls = '') => `<span class="lbl">${lbl}</span>${v}`;
+  const px = d.pax;
   return `
   <div class="k-internal">INTERNAL</div>
   <table class="k-hdr"><tr>
@@ -1906,11 +1909,11 @@ function lirHtmlAk(d) {
         <tr><td colspan="3">${F('FLIGHT:', V(d.flight, 'me'))}</td><td colspan="3">${F('DESTINATION:', V(d.dest, 'me'))}</td></tr>
         <tr><td colspan="2">${F('A/C REG:', V(d.reg))}</td><td colspan="4">${F('LOAD PLANNER NAME:', V(d.lp, 'me'))}</td></tr>
         <tr><td colspan="2">${F('A/C REG.:', V(d.reg))}</td><td colspan="4">${F('PIC NAME:', '')}</td></tr>
-        <tr class="k-pax"><td colspan="2"><span class="lbl">ADULT:</span></td><td colspan="2"><span class="lbl">CHILD:</span></td><td colspan="2"><span class="lbl">INFANT:</span></td></tr>
-        <tr class="k-tob"><td colspan="2" style="width:30%"><span class="lbl">TOB:</span></td>
-          <td><span class="lbl">PAX ZONE OA<span class="k-max">(MAX: 102 PAX)</span></span></td>
-          <td colspan="2"><span class="lbl">PAX ZONE OB<span class="k-max">(MAX: 65 PAX)</span></span></td>
-          <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span></td></tr>
+        <tr class="k-pax"><td colspan="2">${F('ADULT:', V(px ? px.t.a : ''))}</td><td colspan="2">${F('CHILD:', V(px ? px.t.c : ''))}</td><td colspan="2">${F('INFANT:', V(px ? px.t.i : ''))}</td></tr>
+        <tr class="k-tob"><td colspan="2" style="width:30%">${F('TOB:', V(px ? px.tp : ''))}</td>
+          <td><span class="lbl">PAX ZONE OA<span class="k-max">(MAX: 102 PAX)</span></span>${V(px ? px.zp[0] : '')}</td>
+          <td colspan="2"><span class="lbl">PAX ZONE OB<span class="k-max">(MAX: 65 PAX)</span></span>${V(px ? px.zp[1] : '')}</td>
+          <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span>${V(px ? px.zp[2] : '')}</td></tr>
         <tr class="k-tot"><td colspan="2">${F('TOTAL CARGO<br>(WEIGHT KG):', V(d.cargo[1] ? d.cargo[1] : '—'))}</td>
           <td colspan="3">${F('TOTAL LUGGAGE<br>(PCS/WEIGHT KG):', d.bags[0] ? V(`${d.bags[0]}P / ${d.bags[1]}KG`) : '')}</td>
           <td>${F('TOTAL WEIGHT:', sum ? V(sum) : '')}</td></tr>
@@ -1955,6 +1958,7 @@ function lirHtmlZ2(d) {
   const kg = id => H(id).kg || 0;
   const reg = (d.reg || '').replace(/^RP-?C?-?/, '');
   const fno = (d.flight || '').replace(/^Z2\s*/i, '');
+  const px = d.pax;
   const hold = (id, n, door) => `<td><span class="z-hn">HOLD ${n}</span>${V(kg(id), 'big')}${V(lirCodes(H(id)), 'code2')}${door ? `<span class="z-door">${door}</span>` : ''}</td>`;
   return `
   <div class="z-head"><div class="z-brand">PHILIPPINES <span>AirAsia</span></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
@@ -1971,9 +1975,9 @@ function lirHtmlZ2(d) {
   <table class="z-pax">
     <tr><th class="z-none"></th><th>ZONE A <span>(Rows 1-10)</span></th><th>ZONE B <span>(Rows 11-21)</span></th>
       <th><div class="z-zc">ZONE C <small>Rows 22-31 (180Y) <span class="z-sbox">${T(s180)}</span><br>Rows 22-32 (186Y) <span class="z-sbox">${T(s186)}</span></small></div></th>
-      <th>TOTAL</th><th rowspan="5" style="vertical-align:top">TOTAL PASSENGER</th></tr>
-    ${['ADULT', 'CHILD', 'INFANT'].map(r => `<tr><td class="z-rh">${r}</td><td></td><td></td><td></td><td></td></tr>`).join('')}
-    <tr><td class="z-rh">TOTAL</td><td></td><td></td><td></td><td class="z-dk"></td></tr>
+      <th>TOTAL</th><th rowspan="5" class="z-tp">TOTAL PASSENGER${px ? V(px.tp) : ''}</th></tr>
+    ${[['ADULT', 'a'], ['CHILD', 'c'], ['INFANT', 'i']].map(([r, k]) => `<tr><td class="z-rh">${r}</td>${[0, 1, 2].map(i => `<td>${px ? V(px.z[i][k]) : ''}</td>`).join('')}<td>${px ? V(px.t[k]) : ''}</td></tr>`).join('')}
+    <tr><td class="z-rh">TOTAL</td>${[0, 1, 2].map(i => `<td>${px ? V(px.zp[i]) : ''}</td>`).join('')}<td class="z-dk"></td></tr>
   </table>
   <div class="z-deph">DEPARTURE LOADING</div>
   <div class="z-dep">
@@ -2037,3 +2041,121 @@ function closeLir() {
   unlockScroll();
 }
 window.addEventListener('resize', () => { if (document.getElementById('lirOverlay')?.classList.contains('open')) lirScale(); });
+
+/* ── LIR 旅客人數：拍 GoNow Flight Summary（或從相簿選）由 AI 讀各分區人數與行李總數；讀不到就自己填 ── */
+const LIR_PAX_KEY = 'loadsheet_lir_pax';
+let _paxScan = null;   // 這次照片讀到的原始結果（核對班號用）
+function lirPaxAll() { try { return JSON.parse(localStorage.getItem(LIR_PAX_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function lirPax() { return lirPaxAll()[lirOvKey()] || null; }   // { z:[{a,c,i}×3] }，a = Male + Female
+function lirPaxSave(p) {
+  const all = lirPaxAll(), key = lirOvKey();
+  if (p) all[key] = p; else delete all[key];
+  const keys = Object.keys(all); if (keys.length > 40) delete all[keys[0]];
+  try { localStorage.setItem(LIR_PAX_KEY, JSON.stringify(all)); } catch (e) {}
+}
+/* 分區與合計：沒填的格子是 null（表上留白） */
+function lirPaxCalc(p) {
+  if (!p || !p.z) return null;
+  const n = x => (x === '' || x == null ? null : +x);
+  const z = p.z.map(r => ({ a: n(r.a), c: n(r.c), i: n(r.i) }));
+  const sum = k => z.some(r => r[k] != null) ? z.reduce((s, r) => s + (r[k] || 0), 0) : null;
+  const t = { a: sum('a'), c: sum('c'), i: sum('i') };
+  const pi = r => r.a == null && r.c == null && r.i == null ? '' : `${(r.a || 0) + (r.c || 0)}+${r.i || 0}`;   // 人數+嬰兒
+  return { z, t, zp: z.map(pi), tp: pi(t) };
+}
+
+function lirPaxOpen() {
+  _paxScan = null;
+  const p = lirPax();
+  const g = (i, k) => p && p.z && p.z[i] && p.z[i][k] != null ? p.z[i][k] : '';
+  document.querySelectorAll('#paxGrid input[data-z]').forEach(el => { el.value = g(+el.dataset.z, el.dataset.k); });
+  document.getElementById('paxBagPcs').value = '';
+  document.getElementById('paxBagKg').value = '';
+  lirPaxStatus('', '');
+  lirPaxTotals();
+  document.getElementById('paxPanel').classList.add('open');
+}
+function lirPaxClose() { document.getElementById('paxPanel').classList.remove('open'); }
+function lirPaxStatus(msg, cls) { const el = document.getElementById('paxStatus'); el.textContent = msg; el.className = 'pax-status ' + (cls || ''); }
+function lirPaxRead() {
+  const z = [0, 1, 2].map(i => {
+    const v = k => { const el = document.querySelector(`#paxGrid input[data-z="${i}"][data-k="${k}"]`); const t = el.value.trim(); return t === '' ? null : Math.max(0, parseInt(t, 10) || 0); };
+    return { a: v('a'), c: v('c'), i: v('i') };
+  });
+  return z.every(r => r.a == null && r.c == null && r.i == null) ? null : { z };
+}
+function lirPaxTotals() {
+  const c = lirPaxCalc(lirPaxRead());
+  ['a', 'c', 'i'].forEach(k => { document.getElementById('paxT' + k).textContent = c && c.t[k] != null ? c.t[k] : '—'; });
+  document.getElementById('paxTp').textContent = c ? c.tp : '—';
+}
+/* 照片縮到長邊 1600px 的 JPEG 再上傳（Vercel 上限 4.5 MB） */
+function lirPaxShrink(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * s); cv.height = Math.round(img.naturalHeight * s);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      ok(cv.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('Could not open this photo')); };
+    img.src = url;
+  });
+}
+async function lirPaxFile(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  lirPaxStatus('Reading GoNow photo (~10 s)…', 'busy');
+  try {
+    const image = await lirPaxShrink(file);
+    const res = await fetch('/api/loadsheet/pax', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, mime: 'image/jpeg' }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Recognition failed');
+    if (!data.found) { lirPaxStatus('Not a GoNow Flight Summary — try another photo or type the numbers below', 'warn'); return; }
+    _paxScan = data;
+    const set = (i, k, val) => { const el = document.querySelector(`#paxGrid input[data-z="${i}"][data-k="${k}"]`); el.value = val == null ? '' : val; };
+    [0, 1, 2].forEach(i => {
+      const z = data.zones[i] || {};
+      const adult = z.male == null && z.female == null ? null : (z.male || 0) + (z.female || 0);
+      set(i, 'a', adult); set(i, 'c', z.child); set(i, 'i', z.infant);
+    });
+    document.getElementById('paxBagPcs').value = data.bags.pcs ?? '';
+    document.getElementById('paxBagKg').value = data.bags.kg ?? '';
+    lirPaxTotals();
+    /* 核對：照片班號 vs LIR 的班號；照片 Total 列 vs 分區加總 */
+    const want = lirData().flight, got = data.flight;
+    const c = lirPaxCalc(lirPaxRead()), t = data.total || {};
+    const sumOk = !c || t.male == null || t.female == null || ((t.male + t.female) === c.t.a && (t.child == null || t.child === c.t.c) && (t.infant == null || t.infant === c.t.i));
+    const miss = data.zones.length < 3 || [0, 1, 2].some(i => ['a', 'c', 'i'].some(k => document.querySelector(`#paxGrid input[data-z="${i}"][data-k="${k}"]`).value === ''));
+    if (got && want && got !== want.replace(/\s/g, '')) lirPaxStatus(`Photo is ${got}, this LIR is ${want} — check it is the right flight`, 'warn');
+    else if (!sumOk) lirPaxStatus('Zone numbers do not add up to the GoNow Total row — check them', 'warn');
+    else if (miss) lirPaxStatus('Some boxes could not be read — fill them in', 'warn');
+    else lirPaxStatus(`Read ${got || 'photo'} · check the numbers, then APPLY`, 'ok');
+  } catch (e) {
+    lirPaxStatus(`Could not read the photo (${e.message}) — type the numbers below`, 'warn');
+  }
+}
+function lirPaxApply() {
+  lirPaxSave(lirPaxRead());
+  /* 行李總數：有填才寫進 BAGS，數字跟原本不同就重新分配 */
+  const pcs = document.getElementById('paxBagPcs').value.trim(), kg = document.getElementById('paxBagKg').value.trim();
+  if (pcs !== '' && kg !== '' && (+pcs !== v('totalPcs') || +kg !== v('totalKg'))) {
+    document.getElementById('totalPcs').value = +pcs;
+    document.getElementById('totalKg').value = +kg;
+    onBagsInput();
+    calcDistribution();
+    lsUpdateSum();
+  }
+  lirPaxClose();
+  lirRender();
+}
+function lirPaxClear() {
+  document.querySelectorAll('#paxGrid input').forEach(el => { el.value = ''; });
+  _paxScan = null;
+  lirPaxStatus('', '');
+  lirPaxTotals();
+}
