@@ -148,6 +148,11 @@ function loadState() {
     const f = data.fields || {};
     const cargo = Array.isArray(data.cargo) && data.cargo.length ? data.cargo
       : [{ hold: f['cargo-hold'] || '', pcs: f['cargo-pcs'] || '', kg: f['cargo-kg'] || '', loaded: f['cargo-loaded'] || '' }];
+    /* 舊版存的是「已裝件數」loaded：換成「拉掉件數」off = 件數 − 已裝 */
+    cargo.forEach(c => {
+      if (c.off === undefined && String(c.loaded ?? '').trim() !== '' && parseFloat(c.pcs) > 0)
+        c.off = String(Math.max(0, parseFloat(c.pcs) - (parseFloat(c.loaded) || 0)));
+    });
     _cgo = data.cgo || null;
     _off = Array.isArray(data.off) ? data.off : [];
     renderCargoRows(cargo);
@@ -369,12 +374,12 @@ function gv(id) { const el = document.getElementById(id); return el ? el.value :
 function readCargoVals() {
   return [...Array(_cargoN)].map((_, i) => ({
     hold: gv(`cargo${i}-hold`),
-    pcs: gv(`cargo${i}-pcs`), kg: gv(`cargo${i}-kg`), loaded: gv(`cargo${i}-loaded`),
+    pcs: gv(`cargo${i}-pcs`), kg: gv(`cargo${i}-kg`), off: gv(`cargo${i}-off`),
   }));
 }
 function cargoRowHtml(i) {
   const num = (key, label, mode, ph, handler) =>
-    `<div class="si-field"><div class="si-field-label">${label}</div><input class="si-input${key !== 'loaded' ? ' cargo-num' : ''}" type="text" inputmode="${mode}" id="cargo${i}-${key}" placeholder="${ph}" oninput="${handler}"></div>`;
+    `<div class="si-field"><div class="si-field-label">${label}</div><input class="si-input${key !== 'off' ? ' cargo-num' : ''}" type="text" inputmode="${mode}" id="cargo${i}-${key}" placeholder="${ph}" oninput="${handler}"></div>`;
   return `<div class="special-item cargo-item">
     <div class="si-top">
       <div class="si-label"><span class="row-label">${_cargoN > 1 ? 'CARGO ' + (i + 1) : 'CARGO'}</span>${i === 0 ? '<span class="cgo-badge" id="cgoBadge" hidden></span>' : ''}</div>
@@ -386,7 +391,7 @@ function cargoRowHtml(i) {
       ${num('kg', 'KG', 'decimal', '0', 'onSpecialChange()')}
     </div>
     <div class="si-nums cargo-loaded-row">
-      ${num('loaded', 'LOADED PCS', 'numeric', 'ALL', 'onCargoLoaded()')}
+      ${num('off', 'OFFLOAD PCS', 'numeric', '0', 'onCargoLoaded()')}
     </div>
     <div class="cargo-loaded-hint" id="cargo${i}-hint" hidden></div>
   </div>`;
@@ -397,7 +402,7 @@ function renderCargoRows(vals) {
   document.getElementById('cargoList').innerHTML = [...Array(_cargoN)].map((_, i) => cargoRowHtml(i)).join('');
   buildHoldOptions();
   vals.forEach((c, i) => {
-    ['pcs','kg','loaded'].forEach(k => { document.getElementById(`cargo${i}-${k}`).value = c[k] ?? ''; });
+    ['pcs','kg','off'].forEach(k => { document.getElementById(`cargo${i}-${k}`).value = c[k] ?? ''; });
     const sel = document.getElementById(`cargo${i}-hold`);
     sel.value = c.hold || '';
     if (sel.value !== (c.hold || '')) sel.value = '';
@@ -427,16 +432,16 @@ function removeCargo(i) {
 }
 
 /* 單筆貨物只裝一部分：已裝／未裝件數與重量（每件重 = 貨物 KG ÷ PCS）。
-   回傳 null = 沒填 LOADED（全裝）；err = 輸入有誤 */
+   輸入的是「拉掉幾件」，已裝 = 件數 − 拉掉。回傳 null = 沒填或 0（全裝）；err = 輸入有誤 */
 function cargoLoaded(i) {
-  const raw = gv(`cargo${i}-loaded`).trim();
-  if (raw === '') return null;
+  const raw = gv(`cargo${i}-off`).trim();
+  const offPcs = parseFloat(raw) || 0;
+  if (raw === '' || offPcs === 0) return null;
   const pcs = v(`cargo${i}-pcs`), kg = v(`cargo${i}-kg`);
-  const loaded = parseFloat(raw) || 0;
   if (!pcs || !kg) return { err: 'Enter cargo PCS and KG first' };
-  if (loaded > pcs) return { err: `Loaded ${loaded} PCS exceeds cargo ${pcs} PCS` };
-  const loadedKg = loaded === pcs ? kg : Math.round(loaded * kg / pcs); // 已裝取整數，未裝 = 總重 − 已裝
-  return { pcs, kg, loaded, loadedKg, offPcs: round1(pcs - loaded), offKg: round1(kg - loadedKg) };
+  if (offPcs > pcs) return { err: `Offload ${offPcs} PCS exceeds cargo ${pcs} PCS` };
+  const offKg = offPcs === pcs ? kg : Math.round(offPcs * kg / pcs);   // 拉掉的重量取整數，已裝 = 總重 − 拉掉
+  return { pcs, kg, loaded: round1(pcs - offPcs), loadedKg: round1(kg - offKg), offPcs, offKg };
 }
 /* 每筆貨物：name 顯示用名稱；kg 是實際裝上機的重量（只裝一部分時為已裝重量），allKg 是填的總重 */
 function cargoItems() {
@@ -461,7 +466,7 @@ function updateCargoLoaded() {
     if (!c) continue;
     if (c.err) { hint.classList.add('err'); hint.textContent = c.err; continue; }
     hint.innerHTML = `<span class="cl-on">LOADED <b>${c.loaded}</b> PCS · <b>${c.loadedKg}</b> KG</span>`
-                   + `<span class="cl-off">NOT LOADED <b>${c.offPcs}</b> PCS · <b>${c.offKg}</b> KG</span>`
+                   + `<span class="cl-off">OFFLOAD <b>${c.offPcs}</b> PCS · <b>${c.offKg}</b> KG</span>`
                    + `<span class="cl-avg">${c.kg} ÷ ${c.pcs} = ${round1(c.kg / c.pcs)} KG/PCS</span>`;
   }
 }
@@ -503,7 +508,7 @@ function updateWeightSummary() {
   /* 每筆貨物一列；只裝一部分時另列一列刪除線的未裝重量 */
   document.getElementById('ws-cargo-rows').innerHTML = sp.cargo.filter(c => c.allKg > 0).map(c =>
     `<div class="ws-row cargo"><span class="ws-label">${esc(c.name)}${c.cl ? ` loaded ${c.cl.loaded} / ${c.cl.pcs} PCS` : c.pcs > 0 ? ` ${c.pcs} PCS` : ''}</span><span class="ws-val">${c.kg} KG</span></div>`
-    + (c.cl && c.cl.offPcs > 0 ? `<div class="ws-row cargo-off"><span class="ws-label">${esc(c.name)} not loaded ${c.cl.offPcs} PCS</span><span class="ws-val">${c.cl.offKg} KG</span></div>` : '')
+    + (c.cl && c.cl.offPcs > 0 ? `<div class="ws-row cargo-off"><span class="ws-label">${esc(c.name)} offload ${c.cl.offPcs} PCS</span><span class="ws-val">${c.cl.offKg} KG</span></div>` : '')
   ).join('');
   document.getElementById('weightSummary').style.display = '';
 }
@@ -1284,8 +1289,8 @@ function applyCargoParse(mode) {
   if (!_ldmParsed || !_ldmParsed.data.cargo) return;
   const lines = cargoParseLines(_ldmParsed.data.cargo);
   const vals = mode === 'nil' ? [{}]
-    : mode === 'total' ? [(s => ({ hold: '', pcs: s.pcs || '', kg: s.kg || '', loaded: '' }))(cargoSum(lines))]
-    : lines.map(l => ({ hold: '', pcs: l.pcs ?? '', kg: l.kg ?? '', loaded: '' }));
+    : mode === 'total' ? [(s => ({ hold: '', pcs: s.pcs || '', kg: s.kg || '', off: '' }))(cargoSum(lines))]
+    : lines.map(l => ({ hold: '', pcs: l.pcs ?? '', kg: l.kg ?? '', off: '' }));
   renderCargoRows(vals);
   onSpecialChange();
   // 按過可以再按（例如手動改亂了想重填）；文字提示 2.5 秒後還原

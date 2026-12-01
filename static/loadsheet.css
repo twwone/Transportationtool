@@ -300,6 +300,7 @@ input::placeholder { color:#6f7276; }
 .cargo-loaded-hint b { font-family:var(--num); font-size:0.9rem; }
 .cargo-loaded-hint .cl-on { color:var(--amber); }
 .cargo-loaded-hint .cl-off { color:var(--sub); }
+.cargo-loaded-hint[hidden] { display:none; }   /* display:flex 會蓋掉 hidden，清空後舊字留在畫面上 */
 .cargo-loaded-hint .cl-avg { font-weight:600; font-size:0.66rem; }
 .cargo-loaded-hint.err { color:var(--danger); }
 /* 多筆貨物：刪除鈕、新增鈕 */
