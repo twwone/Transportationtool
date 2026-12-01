@@ -40,7 +40,7 @@ function setCgoFromFlight(flight, raw) {
 const SYNCID_KEY  = 'loadsheet_syncid';
 let curAc   = 'A320';
 let holdPcs = {};
-let _lirHold = {};   // LIR 用：renderResult 每艙的 kg 總重、bags 行李件數、crew、trash、toolbox、cargo
+let _lirHold = {};   // LIR 用：renderResult 每艙的 kg 總重、bags 行李件數、crew、rush、trash、toolbox、cargo
 let _syncDebounce = null;
 let _pulling = false;   // 拉雲端期間不回推，本機舊資料才不會蓋掉雲端
 let _distSig = '';      // 上次分配時的轉機艙位與件數
@@ -660,6 +660,7 @@ function renderResult() {
     _lirHold[h.id] = {
       kg: holdTotal, bags: netPcs,
       crew: sp.crew.hold === h.id ? sp.crew.pcs : 0,
+      rush: sp.rush.hold === h.id && (sp.rush.pcs > 0 || sp.rush.kg > 0) ? sp.rush.pcs : null,   // null = 這艙沒有 Rush bag
       trash: sp.trash.hold === h.id && (sp.trash.pcs > 0 || sp.trash.kg > 0) ? sp.trash.pcs : null,   // null = 這艙沒有垃圾
       toolbox: sp.toolbox.hold === h.id && (sp.toolbox.pcs > 0 || sp.toolbox.kg > 0),
       cargo: holdCargo.reduce((n, c) => n + (c.cl ? c.cl.loaded : c.pcs), 0),
@@ -1791,7 +1792,7 @@ function lirHtml(d) {
   const hasHold = id => AC[d.ac].holds.some(h => h.id === id);
   const sum = round1(cols.reduce((n, id) => n + ((d.holds[id] || {}).kg || 0), 0));
   const codes = h => [
-    h.bags ? `B×${h.bags}` : '', h.crew ? `D×${h.crew}` : '', h.cargo ? `C×${h.cargo}` : '',
+    h.bags ? `B×${h.bags}` : '', h.crew ? `D×${h.crew}` : '', h.rush != null ? `Rush${h.rush ? '×' + h.rush : ''}` : '', h.cargo ? `C×${h.cargo}` : '',
     h.trash != null ? `Garbage${h.trash ? '×' + h.trash : ''}` : '', h.toolbox ? 'Toolbox' : '',
   ].filter(Boolean).join(' ');
   const row = (label, cellOf, tot) => `<tr><td class="rowh">${label}</td>${cols.map((id, i) => {
