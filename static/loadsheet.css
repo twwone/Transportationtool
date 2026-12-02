@@ -407,12 +407,12 @@ input::placeholder { color:#6f7276; }
   #cargoList .cargo-loaded-hint { grid-column:2 / -1; margin-top:0; }
 }
 @media (min-width:1180px) {
-  /* 三欄各自捲動、整頁不捲：哪一欄內容多就捲那一欄，按鈕和結果不會被捲走 */
+  /* 三欄頂端統一留 14px 間隔（放在捲動區外，固定的卡片不會貼到標題列）；三欄各自捲動、整頁不捲：哪一欄內容多就捲那一欄，按鈕和結果不會被捲走 */
   html, body { height:100%; overflow:hidden; }
   .header-row, .sync-sheet { max-width:1440px; }
-  .content { max-width:1440px; height:calc(100dvh - var(--hdr-h, 50px)); display:flex; flex-direction:column; padding:0 24px; }
+  .content { max-width:1440px; height:calc(100dvh - var(--hdr-h, 50px)); display:flex; flex-direction:column; padding:14px 24px 0; }
   .ls-cols { flex:1; min-height:0; grid-template-columns:minmax(0,0.92fr) minmax(0,1.16fr) minmax(0,0.92fr); grid-template-rows:minmax(0,1fr); gap:0 18px; align-items:stretch; }
-  .ls-col { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(0,0,0,0.35) transparent; padding:14px 2px 16px; }
+  .ls-col { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(0,0,0,0.35) transparent; padding:0 2px 16px; }
   .ls-col-ldm    { grid-column:1; grid-row:1; position:static; max-height:none; border-radius:0; }
   .ls-col-input  { grid-column:2; grid-row:1; padding-bottom:0; display:flex; flex-direction:column; }
   .ls-col-input > * { flex-shrink:0; }   /* 卡片不能被壓扁（內容會被切掉），太長就整欄捲 */
@@ -420,10 +420,10 @@ input::placeholder { color:#6f7276; }
   /* CLEAR／COMPUTE 固定在中間欄底部 */
   .ls-col-input .btn-row { position:sticky; bottom:0; z-index:5; margin:auto -2px 0; padding:10px 2px 14px; background:linear-gradient(180deg, rgba(140,140,139,0) 0, rgba(140,140,139,0.92) 12px, #8c8c8b 100%); }
   /* 剩餘件數固定在結果欄頂端 */
-  .ls-col-result .remain-banner { position:sticky; top:-14px; z-index:5; margin-top:-14px; border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
+  .ls-col-result .remain-banner { position:sticky; top:0; z-index:5; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
   .ls-col-result .lir-open-btn { margin:0 0 12px; }
   /* 出發行李（總件數／總重量）固定在中間欄頂端：往下捲特殊項目時不會被切到邊邊 */
-  .ls-col-input > .card[data-tab="bags"] { position:sticky; top:-14px; z-index:6; margin-top:-14px; border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
+  .ls-col-input > .card[data-tab="bags"] { position:sticky; top:0; z-index:6; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
   /* 艙位卡稍微壓扁，四、五個艙加 TOTAL LOAD 盡量一屏看完 */
   .hold-card { margin-bottom:8px; padding-bottom:8px; }
   .hold-top { margin-bottom:7px; padding:5px 10px; }
