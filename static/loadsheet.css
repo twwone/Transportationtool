@@ -662,8 +662,8 @@ input::placeholder { color:#6f7276; }
 .lir-sheet.z2 .val.big { font-size:34px; }
 .lir-sheet.z2 .val.code2 { font-size:20px; margin-top:6px; }
 .lir-sheet .z-head { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
-.lir-sheet .z-brand { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.04em; }
-.lir-sheet .z-brand img { display:block; height:54px; width:auto; mix-blend-mode:multiply; }
+.lir-sheet .z-brand { display:flex; align-items:center; gap:7px; font:700 12px Arial, Helvetica, sans-serif; letter-spacing:.06em; color:#231f20; }
+.lir-sheet .z-brand img { display:block; height:50px; width:auto; mix-blend-mode:multiply; }
 .lir-sheet .z-head h1 { font-size:24px; margin:0; letter-spacing:.3px; }
 .lir-sheet .z-top td { height:58px; position:relative; }
 .lir-sheet .z-pre { position:absolute; left:8px; bottom:8px; font-size:18px; }

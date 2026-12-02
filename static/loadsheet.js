@@ -1964,7 +1964,7 @@ function lirHtmlZ2(d) {
   const px = d.pax;
   const hold = (id, n, door) => `<td><span class="z-hn">HOLD ${n}</span>${V(kg(id), 'big')}${V(lirCodes(H(id)), 'code2')}${door ? `<span class="z-door">${door}</span>` : ''}</td>`;
   return `
-  <div class="z-head"><div class="z-brand"><img src="/static/img/lir/philippines-airasia.png" alt="Philippines AirAsia"></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
+  <div class="z-head"><div class="z-brand">PHILIPPINES<img src="/static/img/lir/airasia.png" alt="AirAsia"></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
   <table class="z-top"><tr>
     <td style="width:20%"><span class="lbl">STATION</span>${V('TPE')}</td>
     <td class="z-pfx" style="width:20%"><span class="lbl">A/C REG.</span><span class="z-pre">RP-C</span>${V(reg)}</td>
