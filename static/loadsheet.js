@@ -1738,7 +1738,8 @@ function lirSyncBtn() {
 const LIR_LP_KEY = 'loadsheet_lir_lp';
 function lirLp() { try { return localStorage.getItem(LIR_LP_KEY) || ''; } catch (e) { return ''; } }
 function lirSetLp(val) { try { localStorage.setItem(LIR_LP_KEY, val.trim().toUpperCase()); } catch (e) {} lirRender(); }
-/* 回程班號預設來的班號 +1（FD230 → FD231），目的地預設來的那一站；改過的照存（以來的班號＋日期為鍵） */
+/* 出發班號取 Notion 標題斜線後的號碼（FD230/230 → FD230、Z2128/129 → Z2129，沒有斜線才用來的班號 +1）；
+   目的地用機場航班資料比對出的下一站（FD230 DMK-TPE-OKA → OKA），抓不到才退回 LDM 下一站／來的那一站；改過的照存（以來的班號＋日期為鍵） */
 function lirOvKey() { return (_ldmDate || ldmDateStr(0)) + ':' + lirActive(); }
 function lirOvAll() { try { return JSON.parse(localStorage.getItem(LIR_OV_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function lirOv() { return lirOvAll()[lirOvKey()] || {}; }
@@ -1751,10 +1752,12 @@ function lirSetOv(k, val) {
 }
 function lirDefaults() {
   const fl = lirActive();
-  const m  = fl.match(/^([A-Z0-9]{2})(\d+)$/i);
+  const m  = fl.match(/^([A-Z0-9]{2})(\d+)(?:\/(\d+))?$/i);
   const f  = _ldmFlights.find(x => x.flight === fl) || {};
-  if (lirIsAk(fl)) return { flight: fl.toUpperCase(), dest: ((lirParsed() || {}).onward || '').toUpperCase() };
-  return { flight: m ? m[1].toUpperCase() + (+m[2] + 1) : '', dest: (f.origin || '').toUpperCase() };
+  const flight = m ? m[1].toUpperCase() + (m[3] || (lirIsAk(fl) ? m[2] : +m[2] + 1)) : '';
+  const onward = ((lirParsed() || {}).onward || '').toUpperCase();
+  const dest = (f.destination || onward || (lirIsAk(fl) ? '' : f.origin) || '').toUpperCase();
+  return { flight, dest };
 }
 function lirDate() {
   const [y, m, d] = (_ldmDate || ldmDateStr(0)).split('-');

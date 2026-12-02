@@ -1067,6 +1067,7 @@ def loadsheet_flights_api():
             "flight":    f.get("flight", ""),
             "sta":       f.get("sta", ""),
             "origin":    f.get("origin", ""),
+            "destination": f.get("destination", ""),   # 機場航班資料比對出的下一站（LIR 目的地預設）
             "reg":       (f.get("acft_reg") or "").strip(),
             "cgo":       f.get("cgo", ""),
             "eta":       (f.get("eta") or "").strip(),   # Notion 手填的 ETA，FR24 抓不到時當備援
