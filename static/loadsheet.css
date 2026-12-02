@@ -473,6 +473,7 @@ input::placeholder { color:#6f7276; }
 .lir-rot { display:none; color:var(--amber); font-size:0.7rem; font-weight:700; padding:0 2px 6px; }
 @media (max-width:599px) and (orientation:portrait) { .lir-rot { display:block; } }
 .lir-note { color:var(--sub); font-size:0.68rem; padding:0 2px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lir-note.warn { color:#ff9f0a; font-weight:700; white-space:normal; }
 .lir-wrap { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; }
 .lir-box { position:relative; margin:0 auto; }
 .lir-sheet { position:absolute; top:0; left:0; width:1120px; padding:14px; background:#fff; color:#111; transform-origin:0 0;

@@ -732,7 +732,7 @@ function onHoldInput(el) {
   const holdId = el.dataset.hold;
   holdPcs[holdId] = (parseFloat(el.value) || 0) + offIn(holdId).pcs;   // 畫面是卸完的件數，內部存卸之前的
   const h = AC[curAc].holds.find(x => x.id === holdId);
-  el.className = 'hold-input ' + (h && h.badge === 'aft' ? 'aft' : '');
+  el.className = 'hold-input ' + (h && (h.badge === 'aft' || h.badge === 'bulk') ? 'aft' : '');
   renderResult();
   saveState();
 }
@@ -2012,10 +2012,20 @@ function lirRender() {
   if (document.activeElement !== fl) fl.value = d.flight;
   if (document.activeElement !== ds) ds.value = d.dest;
   const p = lirParsed();
-  document.getElementById('lirNote').textContent = d.airline === 'Z2'   // Z2 表沒有 ARRIVAL LOAD
+  /* 表上重量會少算的情況：行李沒分配完、Z2 表（只有 HOLD 5/4/3/1）配 A321 時 HOLD 2 印不出來 */
+  const assigned = Object.values(holdPcs).reduce((a, b) => a + b, 0);
+  const left = v('totalPcs') ? v('totalPcs') - assigned : 0;
+  const h2 = d.airline === 'Z2' && (d.holds.HOLD2 || {}).kg;
+  const warn = [
+    left > 0 ? `${left} PCS not assigned to any hold — holds below do not add up to TOTAL LUGGAGE` : left < 0 ? `Holds have ${-left} PCS more than TOTAL LUGGAGE — check the numbers` : '',
+    h2 ? `This form has no HOLD 2 — ${h2} KG in HOLD 2 is not shown` : '',
+  ].filter(Boolean).join(' · ');
+  const note = document.getElementById('lirNote');
+  note.classList.toggle('warn', !!warn);
+  note.textContent = warn || (d.airline === 'Z2'   // Z2 表沒有 ARRIVAL LOAD
     ? (!p ? 'LDM not read yet — A/C REG and 180 / 186 left blank' : !d.seats ? 'Seat count not found in the LDM — tick 180 / 186 by hand' : '')
     : !p ? 'LDM not read yet — ARRIVAL LOAD and A/C REG left blank'
-    : !p.arrival ? 'ARRIVAL LOAD not found in the LDM — fill it by hand' : 'ARRIVAL LOAD from LDM: ' + (p.arrival.quote || '').replace(/\n/g, ' · ');
+    : !p.arrival ? 'ARRIVAL LOAD not found in the LDM — fill it by hand' : 'ARRIVAL LOAD from LDM: ' + (p.arrival.quote || '').replace(/\n/g, ' · '));
   lirScale();
 }
 function lirScale() {
