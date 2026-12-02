@@ -2044,8 +2044,8 @@ function lirScale() {
   document.getElementById('lirZoom').textContent = _lirFit ? '100%' : 'FIT';
 }
 function lirToggleZoom() { _lirFit = !_lirFit; lirScale(); }
-/* LIR 存成高畫質 PNG（表單原寬 ×3，約 3000px）：手機叫出分享選單（LINE、存到照片…），不支援分享就直接下載，
-   都不行（App 內建瀏覽器）就打開預覽長按存圖。html2canvas 用到才從 CDN 載 */
+/* LIR 存成高畫質 PNG（表單原寬 ×3，約 3000px）：AA STAFF App 走原生分享通道，手機瀏覽器叫出分享選單（LINE、存到照片…），
+   不支援分享就直接下載，都不行（其他 App 內建瀏覽器）就打開預覽長按存圖。html2canvas 用到才從 CDN 載 */
 let _h2c = null;
 function lirLoadH2c() {
   if (window.html2canvas) return Promise.resolve(window.html2canvas);
@@ -2074,6 +2074,13 @@ async function lirShare() {
     if (!blob) throw new Error('Image too large for this device');
     const d = lirData();
     const name = `LIR_${(d.flight || lirActive().split('/')[0] || 'FLIGHT').replace(/[^A-Z0-9]/gi, '')}_${lirDate()}.png`;
+    /* AA STAFF App：WKWebView 沒有網頁分享／下載，把圖交給 App 叫出原生分享選單 */
+    const aa = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aaShare;
+    if (aa) {
+      const b64 = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = bad; fr.readAsDataURL(blob); });
+      aa.postMessage({ name, data: b64 });
+      return;
+    }
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name.replace('.png', '') }); }
@@ -2082,7 +2089,7 @@ async function lirShare() {
     }
     const url = URL.createObjectURL(blob);
     const ua = navigator.userAgent;
-    const inApp = /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);   // iOS App 內建 WebView 不能下載
+    const inApp = /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);   // 其他 iOS App 內建 WebView（沒有 aaShare 通道）不能下載
     if (inApp) { openImgModal(url, 'Long-press the image to save'); return; }
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
