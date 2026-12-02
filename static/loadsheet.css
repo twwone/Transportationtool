@@ -196,7 +196,7 @@ input::placeholder { color:#6f7276; }
 .btn-sub { display:block; font-size:0.62rem; font-weight:600; color:#76797d; letter-spacing:0; margin-top:1px; }
 
 /* 圖片 Modal（popWindowMainBg） */
-.img-modal-overlay { position:fixed; inset:0; z-index:400; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; padding:14px;
+.img-modal-overlay { position:fixed; inset:0; z-index:430; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; padding:14px;
   /* 瀏海／動態島與底部橫條：視窗要避開，CLOSE 才不會被狀態列壓住 */
   padding:max(14px, env(safe-area-inset-top) + 8px) 14px max(14px, env(safe-area-inset-bottom) + 8px); }
 .img-modal-overlay.open { display:flex; }
@@ -577,8 +577,9 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .load td.c.first { border-left-style:solid; }
 .lir-sheet .load td.c.last { border-right-style:solid; }
 /* 沒有貨：TOTAL CARGO 格整格畫一條斜線劃掉（FD／AK） */
-.lir-sheet td.lir-x { background-image:linear-gradient(to bottom right, transparent calc(50% - 1.5px), #1a56db calc(50% - 1.5px), #1a56db calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
-.lir-sheet .load td.na-x { background-image:linear-gradient(to bottom right, transparent calc(50% - 1.5px), #1a56db calc(50% - 1.5px), #1a56db calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
+/* 斜線用格子裡的 inline SVG 畫：背景漸層／背景 SVG 在 SHARE 匯出（html2canvas）會變整塊藍色或畫歪 */
+.lir-sheet td.lir-x, .lir-sheet td.na-x { position:relative; }
+.lir-sheet .x-line { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .lir-sheet .a321 { position:absolute; top:4px; left:6px; font-size:8px; color:#d0021b; }
 .lir-sheet .door { position:absolute; bottom:0; left:50%; transform:translateX(-50%); background:#111; color:#fff; font-size:8px; font-weight:700; padding:2px 20px; }
 .lir-sheet .foot { display:grid; grid-template-columns:1fr 1fr 1.25fr; margin-top:8px; min-height:232px; border:1.5px solid #111; }
@@ -748,3 +749,5 @@ input::placeholder { color:#6f7276; }
 .lir-sheet.z2 .z-pax td .val { font-size:20px; text-align:center; }
 .lir-sheet .k-info td > .val { pointer-events:none; }
 .lir-sheet .k-info tr.k-tob td > .val { top:34px; }
+
+.lir-btn:disabled { opacity:.55; cursor:progress; }

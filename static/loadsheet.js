@@ -1803,6 +1803,8 @@ function lirCodes(h) {
     h.trash != null ? `Garbage${h.trash ? '×' + h.trash : ''}` : '', h.toolbox ? 'Toolbox' : '',
   ].filter(Boolean).join(' ');
 }
+/* 劃掉整格的斜線（左下到右上），跟紙本手劃的一樣 */
+const LIR_XLINE = '<svg class="x-line" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" y1="100" x2="100" y2="0" stroke="#1a56db" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
 function lirHtml(d) {
   const V  = (t, c = '') => t === '' || t == null ? '' : `<div class="val ${c}">${esc(String(t))}</div>`;
   const Ck = on => `<span class="box">${on ? '<b>✓</b>' : ''}</span>`;
@@ -1817,7 +1819,7 @@ function lirHtml(d) {
   const codes = lirCodes;
   const row = (label, cellOf, tot) => `<tr><td class="rowh">${label}</td>${cols.map((id, i) => {
       const na = !hasHold(id);
-      return `<td class="c${i === 0 ? ' first' : ''}${i === 4 ? ' last' : ''}${na ? ' na-x' : ''}">${id === 'HOLD2' ? '<span class="a321">FOR A321 ONLY</span>' : ''}${na ? '' : cellOf(id)}${label.includes('DEPARTURE') && ['HOLD5','HOLD4','HOLD1'].includes(id) ? '<span class="door">DOOR</span>' : ''}</td>`;
+      return `<td class="c${i === 0 ? ' first' : ''}${i === 4 ? ' last' : ''}${na ? ' na-x' : ''}">${id === 'HOLD2' ? '<span class="a321">FOR A321 ONLY</span>' : ''}${na ? LIR_XLINE : cellOf(id)}${label.includes('DEPARTURE') && ['HOLD5','HOLD4','HOLD1'].includes(id) ? '<span class="door">DOOR</span>' : ''}</td>`;
     }).join('')}<td class="tot">${tot}</td></tr>`;
   const arr = d.arrival;
   const hn = id => 'h' + id.slice(4);
@@ -1838,7 +1840,7 @@ function lirHtml(d) {
         <tr><td colspan="3">${cell('FLIGHT NO.:', V(d.flight, 'me'))}</td><td colspan="3">${cell('A/C REG.:', V(d.reg))}</td></tr>
         <tr><td colspan="2">${cell('ORIGIN STN:', V('TPE'))}</td><td colspan="2">${cell('DESTINATION:', V(d.dest, 'me'))}</td><td colspan="2">${cell('TOB', slot3(px && px.t))}</td></tr>
         <tr><td colspan="2">${cell('PAX ZONE OA:', slot3(px && px.z[0]))}</td><td colspan="2">${cell('PAX ZONE OB:', slot3(px && px.z[1]))}</td><td colspan="2">${cell('PAX ZONE OC:', slot3(px && px.z[2]))}</td></tr>
-        <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${cell('TOTAL CARGO:', slot2(d.cargo))}</td></tr>
+        <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${cell('TOTAL CARGO:', slot2(d.cargo))}${d.cargo[0] || d.cargo[1] ? '' : LIR_XLINE}</td></tr>
       </table>
       <table class="si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
       <table class="notif">
@@ -1917,7 +1919,7 @@ function lirHtmlAk(d) {
           <td><span class="lbl">PAX ZONE OA<span class="k-max">(MAX: 102 PAX)</span></span>${V(px ? px.zp[0] : '')}</td>
           <td colspan="2"><span class="lbl">PAX ZONE OB<span class="k-max">(MAX: 65 PAX)</span></span>${V(px ? px.zp[1] : '')}</td>
           <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span>${V(px ? px.zp[2] : '')}</td></tr>
-        <tr class="k-tot"><td colspan="2"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${F('TOTAL CARGO<br>(WEIGHT KG):', d.cargo[0] || d.cargo[1] ? V([d.cargo[0] ? d.cargo[0] + 'P' : '', d.cargo[1] ? d.cargo[1] + 'KG' : ''].filter(Boolean).join(' / ')) : '')}</td>
+        <tr class="k-tot"><td colspan="2"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${F('TOTAL CARGO<br>(WEIGHT KG):', d.cargo[0] || d.cargo[1] ? V([d.cargo[0] ? d.cargo[0] + 'P' : '', d.cargo[1] ? d.cargo[1] + 'KG' : ''].filter(Boolean).join(' / ')) : '')}${d.cargo[0] || d.cargo[1] ? '' : LIR_XLINE}</td>
           <td colspan="3">${F('TOTAL LUGGAGE<br>(PCS/WEIGHT KG):', d.bags[0] ? V(`${d.bags[0]}P / ${d.bags[1]}KG`) : '')}</td>
           <td>${F('TOTAL WEIGHT:', sum ? V(sum) : '')}</td></tr>
       </table>
@@ -2042,6 +2044,59 @@ function lirScale() {
   document.getElementById('lirZoom').textContent = _lirFit ? '100%' : 'FIT';
 }
 function lirToggleZoom() { _lirFit = !_lirFit; lirScale(); }
+/* LIR 存成高畫質 PNG（表單原寬 ×3，約 3000px）：手機叫出分享選單（LINE、存到照片…），不支援分享就直接下載，
+   都不行（App 內建瀏覽器）就打開預覽長按存圖。html2canvas 用到才從 CDN 載 */
+let _h2c = null;
+function lirLoadH2c() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  if (!_h2c) _h2c = new Promise((ok, bad) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+    sc.onload = () => ok(window.html2canvas);
+    sc.onerror = () => { _h2c = null; bad(new Error('Could not load the image tool — check the connection')); };
+    document.head.appendChild(sc);
+  });
+  return _h2c;
+}
+async function lirShare() {
+  const btn = document.getElementById('lirShareBtn'), label = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> SAVING…';
+  try {
+    const h2c = await lirLoadH2c();
+    const sh = document.getElementById('lirSheet');
+    await Promise.all([...sh.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    const canvas = await h2c(sh, {
+      scale: 3, backgroundColor: '#ffffff', useCORS: true, logging: false,
+      width: sh.offsetWidth, height: sh.offsetHeight, windowWidth: sh.offsetWidth + 40,
+      onclone: doc => { const c = doc.getElementById('lirSheet'); c.style.transform = 'none'; },
+    });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('Image too large for this device');
+    const d = lirData();
+    const name = `LIR_${(d.flight || lirActive().split('/')[0] || 'FLIGHT').replace(/[^A-Z0-9]/gi, '')}_${lirDate()}.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name.replace('.png', '') }); }
+      catch (e) { if (e.name !== 'AbortError') throw e; }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const ua = navigator.userAgent;
+    const inApp = /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);   // iOS App 內建 WebView 不能下載
+    if (inApp) { openImgModal(url, 'Long-press the image to save'); return; }
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    alertLir(e.message || 'Could not save the LIR');
+  } finally {
+    btn.disabled = false; btn.innerHTML = label;
+  }
+}
+function alertLir(msg) {
+  const n = document.getElementById('lirNote');
+  n.classList.add('warn'); n.textContent = 'SHARE failed: ' + msg;
+}
 function openLir() {
   if (!Object.keys(_lirHold).length && v('totalPcs')) renderResult();
   document.getElementById('lirOverlay').classList.add('open');
