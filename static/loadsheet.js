@@ -2012,13 +2012,12 @@ function lirRender() {
   if (document.activeElement !== fl) fl.value = d.flight;
   if (document.activeElement !== ds) ds.value = d.dest;
   const p = lirParsed();
-  /* 表上重量會少算的情況：行李沒分配完、Z2 表（只有 HOLD 5/4/3/1）配 A321 時 HOLD 2 印不出來 */
+  /* 表上重量會少算的情況：行李沒分配完；Z2 只飛 A320，選成 A321 就是機型選錯 */
   const assigned = Object.values(holdPcs).reduce((a, b) => a + b, 0);
   const left = v('totalPcs') ? v('totalPcs') - assigned : 0;
-  const h2 = d.airline === 'Z2' && (d.holds.HOLD2 || {}).kg;
   const warn = [
     left > 0 ? `${left} PCS not assigned to any hold — holds below do not add up to TOTAL LUGGAGE` : left < 0 ? `Holds have ${-left} PCS more than TOTAL LUGGAGE — check the numbers` : '',
-    h2 ? `This form has no HOLD 2 — ${h2} KG in HOLD 2 is not shown` : '',
+    d.airline === 'Z2' && d.ac !== 'A320' ? 'Z2 flies A320 only — switch TYPE to A320' : '',
   ].filter(Boolean).join(' · ');
   const note = document.getElementById('lirNote');
   note.classList.toggle('warn', !!warn);
