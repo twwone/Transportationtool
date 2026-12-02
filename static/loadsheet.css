@@ -535,6 +535,8 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .grey { background:#dfe3e6; }
 .lir-sheet .hdr td { vertical-align:middle; }
 .lir-sheet .logo { width:150px; height:50px; font-weight:700; font-style:italic; color:#d0021b; font-size:15px; text-align:center; }
+/* 三種 LIR 的 logo 用紙本照片清過的原圖；multiply 讓白底融進表單 */
+.lir-sheet .logo img { display:block; width:130px; height:auto; margin:0 auto; mix-blend-mode:multiply; }
 .lir-sheet .title { font-size:26px; font-weight:700; text-align:center; letter-spacing:.5px; }
 .lir-sheet .formno { width:175px; font-size:9px; }
 .lir-sheet .formno div { display:flex; justify-content:space-between; padding:4px 7px; }
@@ -604,7 +606,7 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .k-internal { text-align:right; font-size:8.5px; font-weight:700; font-style:italic; margin-bottom:2px; }
 .lir-sheet .k-hdr td { vertical-align:middle; }
 .lir-sheet .k-logo { width:120px; height:72px; text-align:center; }
-.lir-sheet .k-logo span { display:inline-flex; width:58px; height:58px; border-radius:50%; background:#e8202a; color:#fff; font:italic 700 13px Arial, sans-serif; align-items:center; justify-content:center; }
+.lir-sheet .k-logo img { display:block; height:62px; width:auto; margin:0 auto; mix-blend-mode:multiply; }
 .lir-sheet .k-title { font-size:20px; font-weight:700; text-align:center; }
 .lir-sheet .k-rec { width:250px; font-size:10px; padding:6px 8px; }
 .lir-sheet .k-rec div { display:flex; gap:10px; align-items:baseline; }
@@ -661,7 +663,7 @@ input::placeholder { color:#6f7276; }
 .lir-sheet.z2 .val.code2 { font-size:20px; margin-top:6px; }
 .lir-sheet .z-head { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
 .lir-sheet .z-brand { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.04em; }
-.lir-sheet .z-brand span { display:inline-flex; width:50px; height:50px; border-radius:50%; background:#e8202a; color:#fff; font:italic 700 11px Arial, sans-serif; align-items:center; justify-content:center; }
+.lir-sheet .z-brand img { display:block; height:54px; width:auto; mix-blend-mode:multiply; }
 .lir-sheet .z-head h1 { font-size:24px; margin:0; letter-spacing:.3px; }
 .lir-sheet .z-top td { height:58px; position:relative; }
 .lir-sheet .z-pre { position:absolute; left:8px; bottom:8px; font-size:18px; }

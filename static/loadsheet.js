@@ -1826,7 +1826,7 @@ function lirHtml(d) {
   const notoc = '<span class="chk"><span class="box"></span>Refer to NOTOC</span><span class="chk"><span class="box"></span>N/A</span>';
   return `
   <table class="hdr"><tr>
-    <td class="logo">Thai AirAsia</td>
+    <td class="logo"><img src="/static/img/lir/thai-airasia.png" alt="Thai AirAsia"></td>
     <td class="title">LOADING INSTRUCTION/REPORT (LIR)</td>
     <td class="formno"><div><span>FORM NO.</span><span>TAA/RGE/F/003</span></div><div><span>REV.</span><span>04 / 15MAR23</span></div></td>
   </tr></table>
@@ -1901,7 +1901,7 @@ function lirHtmlAk(d) {
   return `
   <div class="k-internal">INTERNAL</div>
   <table class="k-hdr"><tr>
-    <td class="k-logo"><span>AirAsia</span></td>
+    <td class="k-logo"><img src="/static/img/lir/airasia.png" alt="AirAsia"></td>
     <td class="k-title">A321 Loading Instruction Report (LIR)</td>
     <td class="k-rec"><div><b>Rec. No.:</b></div><div><b>Page:</b><span style="margin-left:40px">1 of 1</span></div></td>
   </tr></table>
@@ -1964,7 +1964,7 @@ function lirHtmlZ2(d) {
   const px = d.pax;
   const hold = (id, n, door) => `<td><span class="z-hn">HOLD ${n}</span>${V(kg(id), 'big')}${V(lirCodes(H(id)), 'code2')}${door ? `<span class="z-door">${door}</span>` : ''}</td>`;
   return `
-  <div class="z-head"><div class="z-brand">PHILIPPINES <span>AirAsia</span></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
+  <div class="z-head"><div class="z-brand"><img src="/static/img/lir/philippines-airasia.png" alt="Philippines AirAsia"></div><h1>LOADING INSTRUCTION AND BREAK-UP FORM AIRBUS A320</h1></div>
   <table class="z-top"><tr>
     <td style="width:20%"><span class="lbl">STATION</span>${V('TPE')}</td>
     <td class="z-pfx" style="width:20%"><span class="lbl">A/C REG.</span><span class="z-pre">RP-C</span>${V(reg)}</td>
