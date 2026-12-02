@@ -574,6 +574,8 @@ input::placeholder { color:#6f7276; }
 .lir-sheet .load td.c { border-left-style:dashed; border-right-style:dashed; }
 .lir-sheet .load td.c.first { border-left-style:solid; }
 .lir-sheet .load td.c.last { border-right-style:solid; }
+/* 沒有貨：TOTAL CARGO 格整格畫一條斜線劃掉（FD／AK） */
+.lir-sheet td.lir-x { background-image:linear-gradient(to bottom right, transparent calc(50% - 1.5px), #1a56db calc(50% - 1.5px), #1a56db calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .lir-sheet .load td.na-x { background-image:linear-gradient(to bottom right, transparent calc(50% - 1.5px), #1a56db calc(50% - 1.5px), #1a56db calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .lir-sheet .a321 { position:absolute; top:4px; left:6px; font-size:8px; color:#d0021b; }
 .lir-sheet .door { position:absolute; bottom:0; left:50%; transform:translateX(-50%); background:#111; color:#fff; font-size:8px; font-weight:700; padding:2px 20px; }

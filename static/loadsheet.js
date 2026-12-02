@@ -1838,7 +1838,7 @@ function lirHtml(d) {
         <tr><td colspan="3">${cell('FLIGHT NO.:', V(d.flight, 'me'))}</td><td colspan="3">${cell('A/C REG.:', V(d.reg))}</td></tr>
         <tr><td colspan="2">${cell('ORIGIN STN:', V('TPE'))}</td><td colspan="2">${cell('DESTINATION:', V(d.dest, 'me'))}</td><td colspan="2">${cell('TOB', slot3(px && px.t))}</td></tr>
         <tr><td colspan="2">${cell('PAX ZONE OA:', slot3(px && px.z[0]))}</td><td colspan="2">${cell('PAX ZONE OB:', slot3(px && px.z[1]))}</td><td colspan="2">${cell('PAX ZONE OC:', slot3(px && px.z[2]))}</td></tr>
-        <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3">${cell('TOTAL CARGO:', slot2(d.cargo))}</td></tr>
+        <tr><td colspan="3">${cell('TOTAL LUGGAGE:', slot2(d.bags))}</td><td colspan="3"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${cell('TOTAL CARGO:', slot2(d.cargo))}</td></tr>
       </table>
       <table class="si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
       <table class="notif">
@@ -1917,7 +1917,7 @@ function lirHtmlAk(d) {
           <td><span class="lbl">PAX ZONE OA<span class="k-max">(MAX: 102 PAX)</span></span>${V(px ? px.zp[0] : '')}</td>
           <td colspan="2"><span class="lbl">PAX ZONE OB<span class="k-max">(MAX: 65 PAX)</span></span>${V(px ? px.zp[1] : '')}</td>
           <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span>${V(px ? px.zp[2] : '')}</td></tr>
-        <tr class="k-tot"><td colspan="2">${F('TOTAL CARGO<br>(WEIGHT KG):', V(d.cargo[1] ? d.cargo[1] : '—'))}</td>
+        <tr class="k-tot"><td colspan="2"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${F('TOTAL CARGO<br>(WEIGHT KG):', d.cargo[0] || d.cargo[1] ? V([d.cargo[0] ? d.cargo[0] + 'P' : '', d.cargo[1] ? d.cargo[1] + 'KG' : ''].filter(Boolean).join(' / ')) : '')}</td>
           <td colspan="3">${F('TOTAL LUGGAGE<br>(PCS/WEIGHT KG):', d.bags[0] ? V(`${d.bags[0]}P / ${d.bags[1]}KG`) : '')}</td>
           <td>${F('TOTAL WEIGHT:', sum ? V(sum) : '')}</td></tr>
       </table>
