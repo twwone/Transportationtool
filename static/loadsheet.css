@@ -422,6 +422,8 @@ input::placeholder { color:#6f7276; }
   /* 剩餘件數固定在結果欄頂端 */
   .ls-col-result .remain-banner { position:sticky; top:-14px; z-index:5; margin-top:-14px; border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
   .ls-col-result .lir-open-btn { margin:0 0 12px; }
+  /* 出發行李（總件數／總重量）固定在中間欄頂端：往下捲特殊項目時不會被切到邊邊 */
+  .ls-col-input > .card[data-tab="bags"] { position:sticky; top:-14px; z-index:6; margin-top:-14px; border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
   /* 艙位卡稍微壓扁，四、五個艙加 TOTAL LOAD 盡量一屏看完 */
   .hold-card { margin-bottom:8px; padding-bottom:8px; }
   .hold-top { margin-bottom:7px; padding:5px 10px; }
