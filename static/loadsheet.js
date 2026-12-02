@@ -2081,8 +2081,9 @@ function lirPaxOpen() {
   const p = lirPax();
   const g = (i, k) => p && p.z && p.z[i] && p.z[i][k] != null ? p.z[i][k] : '';
   document.querySelectorAll('#paxGrid input[data-z]').forEach(el => { el.value = g(+el.dataset.z, el.dataset.k); });
-  document.getElementById('paxBagPcs').value = '';
-  document.getElementById('paxBagKg').value = '';
+  /* BAGS 先帶出發行李已填的總件數／總重量；讀 GoNow 照片時會被照片的數字蓋掉 */
+  document.getElementById('paxBagPcs').value = (document.getElementById('totalPcs').value || '').trim();
+  document.getElementById('paxBagKg').value = (document.getElementById('totalKg').value || '').trim();
   lirPaxStatus('', '');
   lirPaxTotals();
   document.getElementById('paxPanel').classList.add('open');
@@ -2135,8 +2136,10 @@ async function lirPaxFile(input) {
       const adult = z.male == null && z.female == null ? null : (z.male || 0) + (z.female || 0);
       set(i, 'a', adult); set(i, 'c', z.child); set(i, 'i', z.infant);
     });
-    document.getElementById('paxBagPcs').value = data.bags.pcs ?? '';
-    document.getElementById('paxBagKg').value = data.bags.kg ?? '';
+    /* 照片讀到的行李數字蓋掉原本帶入的出發行李；照片上讀不到就保留原本的 */
+    const bg = data.bags || {};
+    if (bg.pcs != null) document.getElementById('paxBagPcs').value = bg.pcs;
+    if (bg.kg != null) document.getElementById('paxBagKg').value = bg.kg;
     lirPaxTotals();
     /* 核對：照片班號 vs LIR 的班號；照片 Total 列 vs 分區加總 */
     const want = lirData().flight, got = data.flight;
