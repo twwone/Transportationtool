@@ -278,6 +278,7 @@ input::placeholder { color:#6f7276; }
 .hold-input.err  { border-color:var(--danger); color:var(--danger); background:#2e1a1d; }
 .hold-input.off  { color:var(--disabled); pointer-events:none; }
 .hold-calc { flex:1; background:#000; border:1px solid #666a70; border-radius:3px; padding:8px 10px; text-align:left; min-height:56px; }
+.hold-calc:empty::before { content:"0 KG"; font-family:var(--num); font-size:0.88rem; font-weight:500; color:var(--sub); }
 .hold-calc-kg  { font-family:var(--num); font-size:1.22rem; font-weight:700; color:var(--green); }
 .hold-calc-kg.zero { color:var(--sub); font-weight:500; font-size:0.88rem; }
 .hold-calc-sub { font-family:Menlo,monospace; font-size:0.66rem; color:var(--text); margin-top:2px; }
@@ -363,30 +364,78 @@ input::placeholder { color:#6f7276; }
 /* ── 電腦／平板版：≥768px 兩欄（左 LDM／右 輸入＋結果），≥1180px 三欄（LDM／輸入／結果）；手機照原本直排 ──
    1180 涵蓋 iPad Air／Pro 11 橫放；iPad 10.2 橫放（1080）與所有直放走兩欄 */
 @media (min-width:768px) {
+  .header { padding-left:16px; padding-right:16px; }
   .header-row, .sync-sheet { max-width:1120px; margin:0 auto; }
-  .content { max-width:1120px; padding:0 16px 40px; }
-  /* 機型切換：改成置中的圓角分段鈕，不再滿版 */
-  .seg { max-width:320px; margin:14px auto; border:1px solid #000; border-radius:6px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 #fff; }
+  .header-title { text-align:left; }
+  /* 機型切換：放在標題列右側，不再單獨佔一列 */
+  .header .seg { display:flex; flex:0 0 auto; width:190px; margin:0; border:1px solid #6a6e74; border-radius:6px; overflow:hidden; box-shadow:0 1px 1px rgba(0,0,0,0.25), inset 0 1px 0 #fff; }
+  .header .seg-btn { padding:6px 0; font-size:0.9rem; }
+  .content { max-width:1120px; padding:14px 16px 40px; }
   .ls-cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 14px; align-items:start; }
   /* 兩欄時 LDM 佔左欄兩列，輸入和結果都疊在右欄（沒指定的話結果會掉到左欄 LDM 下面） */
   .ls-col-ldm    { grid-column:1; grid-row:1 / span 2; }
   .ls-col-input  { grid-column:2; grid-row:1; }
   .ls-col-result { grid-column:2; grid-row:2; }
   /* LDM 欄：捲動時固定在畫面上，內容太長就欄內自己捲；dvh 扣掉 iOS Safari 網址列 */
-  .ls-col-ldm { position:sticky; top:62px; max-height:calc(100vh - 76px); max-height:calc(100dvh - 76px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; border-radius:5px; }
+  .ls-col-ldm { position:sticky; top:calc(var(--hdr-h, 50px) + 14px); max-height:calc(100dvh - var(--hdr-h, 50px) - 28px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; border-radius:5px; }
   .ls-col-ldm .card { margin-bottom:0; }
   .img-modal { max-width:min(900px, 92vw); }
+
+  /* 固定特殊項目（組員行李、Rush、Toolbox、轉機、垃圾）：一列一項 名稱｜艙位｜件數｜重量 */
+  .card > .special-item { display:grid; grid-template-columns:92px 98px minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px; padding:7px 0; }
+  .card > .special-item > .si-top, .card > .special-item > .si-nums { display:contents; }
+  .card > .special-item .si-label { grid-column:1; }
+  .card > .special-item .row-label { font-size:0.72rem; }
+  .card > .special-item .si-select { grid-column:2; min-width:0; width:100%; }
+  .card > .special-item .si-input { padding:7px 0; }
+  .card > .special-item .si-field, #cargoList .si-field { padding:0 8px; gap:4px; }
+  .card > .special-item .si-select, #cargoList .si-select { padding-left:6px; padding-right:22px; background-position:right 7px center; }
+  .card > .special-item .transit-note, .card > .special-item .si-error { grid-column:1 / -1; margin-top:0; }
+  /* 第一列貼近標題條 */
+  .card-title + .special-item { padding-top:2px; }
+  /* 貨物同樣一列：名稱（＋刪除鈕）｜艙位｜件數｜重量，拉掉件數與提示排在下一列 */
+  #cargoList .special-item { display:grid; grid-template-columns:92px 98px minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px; padding:7px 0; }
+  #cargoList .si-top, #cargoList .si-nums { display:contents; }
+  #cargoList .si-label { grid-column:1; grid-row:1; min-width:0; }
+  #cargoList .row-label { font-size:0.72rem; }
+  #cargoList .cgo-badge { display:inline-block; margin:3px 0 0; }
+  #cargoList .cargo-del { grid-column:1; grid-row:1; justify-self:end; width:26px; height:26px; }
+  #cargoList .si-select { grid-column:2; grid-row:1; min-width:0; width:100%; }
+  #cargoList .si-nums:not(.cargo-loaded-row) > .si-field { grid-row:1; }
+  #cargoList .si-input { padding:7px 0; }
+  #cargoList .cargo-loaded-row > .si-field { grid-column:2 / -1; grid-row:2; margin:0; }
+  #cargoList .cargo-loaded-hint { grid-column:2 / -1; margin-top:0; }
 }
 @media (min-width:1180px) {
-  .header-row, .sync-sheet { max-width:1360px; }
-  .content { max-width:1360px; padding:0 24px 40px; }
-  .ls-cols { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr); gap:0 16px; }
-  .ls-col-ldm    { grid-row:1; }
-  .ls-col-input  { grid-column:2; grid-row:1; }
+  /* 三欄各自捲動、整頁不捲：哪一欄內容多就捲那一欄，按鈕和結果不會被捲走 */
+  html, body { height:100%; overflow:hidden; }
+  .header-row, .sync-sheet { max-width:1440px; }
+  .content { max-width:1440px; height:calc(100dvh - var(--hdr-h, 50px)); display:flex; flex-direction:column; padding:0 24px; }
+  .ls-cols { flex:1; min-height:0; grid-template-columns:minmax(0,0.92fr) minmax(0,1.16fr) minmax(0,0.92fr); grid-template-rows:minmax(0,1fr); gap:0 18px; align-items:stretch; }
+  .ls-col { min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:rgba(0,0,0,0.35) transparent; padding:14px 2px 16px; }
+  .ls-col-ldm    { grid-column:1; grid-row:1; position:static; max-height:none; border-radius:0; }
+  .ls-col-input  { grid-column:2; grid-row:1; padding-bottom:0; display:flex; flex-direction:column; }
+  .ls-col-input > * { flex-shrink:0; }   /* 卡片不能被壓扁（內容會被切掉），太長就整欄捲 */
   .ls-col-result { grid-column:3; grid-row:1; }
-  /* 結果欄也固定，按 COMPUTE 後不用往下捲就看得到 */
-  .ls-col-result { position:sticky; top:62px; max-height:calc(100vh - 76px); max-height:calc(100dvh - 76px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  /* CLEAR／COMPUTE 固定在中間欄底部 */
+  .ls-col-input .btn-row { position:sticky; bottom:0; z-index:5; margin:auto -2px 0; padding:10px 2px 14px; background:linear-gradient(180deg, rgba(140,140,139,0) 0, rgba(140,140,139,0.92) 12px, #8c8c8b 100%); }
+  /* 剩餘件數固定在結果欄頂端 */
+  .ls-col-result .remain-banner { position:sticky; top:-14px; z-index:5; margin-top:-14px; border-top-left-radius:0; border-top-right-radius:0; box-shadow:0 4px 10px rgba(0,0,0,0.35); }
+  .ls-col-result .lir-open-btn { margin:0 0 12px; }
+  /* 艙位卡稍微壓扁，四、五個艙加 TOTAL LOAD 盡量一屏看完 */
+  .hold-card { margin-bottom:8px; padding-bottom:8px; }
+  .hold-top { margin-bottom:7px; padding:5px 10px; }
+  .hold-input-label { margin-bottom:3px; }
+  .hold-input { padding:6px; font-size:1.32rem; }
+  .hold-calc { padding:6px 10px; min-height:48px; }
+  .hold-extras { margin-top:6px; }
 }
+
+/* 選完航班：列表收成一行（點一下展開換航班）；手機與電腦都適用，LDM 內容不用往下捲才看得到 */
+#ldmCard.picked #ldmFlightList { display:none; }
+#ldmCard.picked .ldm-picked { display:block; width:100%; padding:0; margin:0 0 8px; background:none; border:none; text-align:left; color:inherit; font:inherit; cursor:pointer; }
+.ldm-picked .ldm-flight-item { pointer-events:none; }
+.ldm-picked-hint { display:block; text-align:right; font-size:0.62rem; font-weight:700; color:var(--sub); margin-top:3px; letter-spacing:0.04em; }
 
 /* ── 手機版（<768px）頂部分頁＋摘要列：html[data-lstab] 決定顯示哪一頁；電腦／平板版完全不受影響 ── */
 .ls-tabwrap, .ldm-picked { display:none; }
@@ -426,17 +475,13 @@ input::placeholder { color:#6f7276; }
   .ls-col { display:contents; }
   #resultSection { order:1; }
   #weightSummary { order:2; }
+  #lirBtn { order:3; }
   html:not([data-lstab]) .ls-cols [data-tab]:not([data-tab="ldm"]),
   html[data-lstab="ldm"]    .ls-cols [data-tab]:not([data-tab="ldm"]),
   html[data-lstab="load"]   .ls-cols [data-tab]:not([data-tab="load"]),
   html[data-lstab="bags"]   .ls-cols [data-tab]:not([data-tab="bags"]),
   html[data-lstab="result"] .ls-cols [data-tab]:not([data-tab="result"]) { display:none !important; }
 
-  /* 選完航班：列表收成一行（點一下展開換航班） */
-  #ldmCard.picked #ldmFlightList { display:none; }
-  #ldmCard.picked .ldm-picked { display:block; width:100%; padding:0; margin:0 0 8px; background:none; border:none; text-align:left; color:inherit; font:inherit; cursor:pointer; }
-  .ldm-picked .ldm-flight-item { pointer-events:none; }
-  .ldm-picked-hint { display:block; text-align:right; font-size:0.62rem; font-weight:700; color:var(--sub); margin-top:3px; letter-spacing:0.04em; }
 
 }
 
