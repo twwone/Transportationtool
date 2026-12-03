@@ -531,6 +531,40 @@ main {
   min-height: 1.2em; margin-bottom: 6px;
   transition: color 0.15s;
 }
+
+/* ── 上班鬧鐘（只在 AA STAFF App 顯示） ── */
+.alarm-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-m); padding: 12px 14px; margin-bottom: 14px;
+}
+.alarm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.alarm-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+.alarm-rule { font-size: 0.74rem; font-weight: 600; color: var(--sub); margin-top: 2px; }
+.alarm-status { font-size: 0.8rem; font-weight: 600; color: var(--sub); margin-top: 8px; line-height: 1.45; }
+.alarm-status b { color: var(--text); }
+.alarm-status.err { color: #d93025; }
+.alarm-switch { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
+.alarm-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.alarm-switch span {
+  position: absolute; inset: 0; border-radius: 16px; background: var(--border);
+  transition: background .2s;
+}
+.alarm-switch span::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px;
+  border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s;
+}
+.alarm-switch input:checked + span { background: var(--accent); }
+.alarm-switch input:checked + span::after { transform: translateX(20px); }
+.alarm-woke {
+  margin-top: 10px; width: 100%; padding: 10px; border-radius: 10px;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+  font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+.alarm-woke:active { opacity: .6; }
+.alarm-test {
+  margin-top: 8px; width: 100%; padding: 8px; border: 0; background: transparent;
+  color: var(--sub); font-size: 0.8rem; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
 </style>
 <link rel="stylesheet" href="/static/airasia-motion.css?v={{ asset_ver('airasia-motion.css') }}">
 <link rel="stylesheet" href="/static/airasia-theme.css?v={{ asset_ver('airasia-theme.css') }}">
@@ -566,6 +600,18 @@ main {
     </div>
     <div class="ws-bar"><div class="ws-fill" id="ws-fill"></div></div>
     <div class="ws-foot">還有 <span id="ws-left">0</span> 天 · 上課 <span id="ws-class">0</span> 天 · 休假 <span id="ws-off">0</span> 天<span id="ws-leave"></span></div>
+  </div>
+  <div class="alarm-card" id="alarm-card" hidden>
+    <div class="alarm-row">
+      <div>
+        <div class="alarm-title">上班鬧鐘</div>
+        <div class="alarm-rule">上班前 80 分鐘起每 5 分鐘響，響到前 50 分鐘</div>
+      </div>
+      <label class="alarm-switch"><input type="checkbox" id="alarm-on" onchange="alarmToggle(this.checked)"><span></span></label>
+    </div>
+    <div class="alarm-status" id="alarm-status"></div>
+    <button type="button" class="alarm-woke" id="alarm-woke" hidden onclick="alarmWoke()">我醒了，取消這班剩下的鬧鐘</button>
+    <button type="button" class="alarm-test" id="alarm-test" onclick="alarmTest()">測試：1 分鐘後響一次</button>
   </div>
   <div class="cal-dow-row">
     <span class="cal-dow wknd">日</span>
@@ -771,6 +817,7 @@ function loadOverrides() {
 function saveOverrides() {
   localStorage.setItem(OVERRIDE_KEY, JSON.stringify(overrides));
   schedPush();
+  if (typeof alarmSyncSoon === 'function') alarmSyncSoon();
 }
 loadOverrides();
 
@@ -1134,12 +1181,144 @@ document.getElementById('del-input').addEventListener('keydown', e => {
   if (e.key === 'Escape') closeDeleteSheet();
 });
 
+
+/* ── 上班鬧鐘：App 用系統鬧鐘（AlarmKit）設，網頁只負責算時間 ──
+ * 每班上班前 80 分鐘起每 5 分鐘一個，最後一個在上班前 50 分鐘；設未來 14 天。
+ * 時間一律以台灣時間（+08:00）計算。 */
+const ALARM_FROM = 80, ALARM_TO = 50, ALARM_STEP = 5, ALARM_DAYS = 14;
+const ALARM_ON_KEY = 'sched_alarm_on', ALARM_WOKE_KEY = 'sched_alarm_woke';
+const alarmBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aaAlarm;
+let alarmPlan = [], alarmLastSync = 0, alarmTimer = null;
+
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+function codeOn(y, m, d) {
+  let ov = {};
+  try { ov = JSON.parse(localStorage.getItem(`sched_overrides_${y}_${m}`) || '{}'); } catch {}
+  if (ov[d] !== undefined) return ov[d];
+  const codes = getCodes(y, m);
+  return codes ? (codes[d - 1] || null) : null;
+}
+
+/* 未來幾天的上班班次（台灣時間），回傳 [{key, code, start(毫秒), hhmm}] */
+function upcomingShifts() {
+  const tw = new Date(Date.now() + 8 * 3600e3);          // 用 UTC 欄位讀台灣日期
+  const out = [];
+  for (let i = -1; i <= ALARM_DAYS; i++) {
+    const d = new Date(Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() + i));
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate();
+    const s = lookup(codeOn(y, m, day));
+    if (s.type !== 'work') continue;
+    const [hh, mm] = s.start.split(':').map(Number);
+    out.push({ key: `${y}-${m}-${day}`, code: s.label, hhmm: s.start, md: `${m}/${day}`,
+               dow: '日一二三四五六'[d.getUTCDay()], start: Date.UTC(y, m - 1, day, hh - 8, mm) });
+  }
+  return out;
+}
+
+function alarmItems() {
+  const now = Date.now(), woke = lsGet(ALARM_WOKE_KEY, '');
+  const items = [];
+  for (const sh of upcomingShifts()) {
+    if (sh.key === woke) continue;
+    for (let k = ALARM_FROM; k >= ALARM_TO; k -= ALARM_STEP) {
+      const at = sh.start - k * 60e3;
+      if (at > now) items.push({ at, title: `${sh.hhmm} 上班 ${sh.code}・還有 ${k} 分鐘`, shift: sh });
+    }
+  }
+  return items.sort((a, b) => a.at - b.at);
+}
+
+function fmtTw(ms) {
+  const d = new Date(ms + 8 * 3600e3);
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+function alarmSync(force) {
+  if (!alarmBridge) return;
+  const on = lsGet(ALARM_ON_KEY, '0') === '1';
+  if (!force && Date.now() - alarmLastSync < 60e3) return;
+  alarmLastSync = Date.now();
+  alarmPlan = on ? alarmItems() : [];
+  document.getElementById('alarm-status').textContent = on ? '設定中…' : '';
+  alarmBridge.postMessage({ action: on ? 'sync' : 'clear',
+                            alarms: alarmPlan.map(a => ({ at: a.at, title: a.title })) });
+  alarmWokeBtn();
+}
+function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(true), 400); }
+
+window.aaAlarmResult = function (r) {
+  const el = document.getElementById('alarm-status');
+  if (alarmTestPending && r.state === 'authorized') {
+    alarmTestPending = false;
+    el.classList.remove('err');
+    el.innerHTML = `<b>${fmtTw(Date.now() + 60e3)}</b> 會響一次測試鬧鐘，可以先鎖螢幕、開靜音試試`;
+    return;
+  }
+  alarmTestPending = false;
+  el.classList.remove('err');
+  const on = lsGet(ALARM_ON_KEY, '0') === '1';
+  if (r.state === 'unsupported') { el.classList.add('err'); el.textContent = '需要 iOS 26 以上才能設系統鬧鐘'; return; }
+  if (r.state === 'denied') {
+    el.classList.add('err');
+    el.innerHTML = '鬧鐘權限被關掉了：到 <b>設定 → AA STAFF → 鬧鐘</b> 打開';
+    return;
+  }
+  if (!on) { el.textContent = '已關閉，App 設的鬧鐘都清掉了'; return; }
+  const n = r.count || 0;
+  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要上班的日子`; return; }
+  const first = alarmPlan[0], last = alarmPlan[n - 1];
+  const shifts = new Set(alarmPlan.slice(0, n).map(a => a.shift.key)).size;
+  let html = `已設 <b>${shifts}</b> 個班、共 ${n} 個鬧鐘<br>下一班：<b>${first.shift.md}（${first.shift.dow}）${first.shift.hhmm} ${first.shift.code}</b>，${fmtTw(first.at)} 開始響`;
+  if (n < alarmPlan.length) html += `<br>系統上限只排到 ${last.shift.md}，之後打開 App 會自動補上`;
+  if (r.error && n === 0) { el.classList.add('err'); html = '設定失敗：' + r.error; }
+  el.innerHTML = html;
+};
+
+/* 這班的鬧鐘已經開始響（或 3 小時內上班）才出現「我醒了」 */
+function alarmWokeBtn() {
+  const btn = document.getElementById('alarm-woke');
+  const on = lsGet(ALARM_ON_KEY, '0') === '1';
+  const now = Date.now(), woke = lsGet(ALARM_WOKE_KEY, '');
+  const sh = upcomingShifts().find(s => s.start > now && s.start - now <= 3 * 3600e3 && s.key !== woke);
+  btn.hidden = !(on && sh);
+}
+function alarmWoke() {
+  const now = Date.now();
+  const sh = upcomingShifts().find(s => s.start > now && s.start - now <= 3 * 3600e3);
+  if (!sh) return;
+  lsSet(ALARM_WOKE_KEY, sh.key);
+  alarmSync(true);
+}
+/* 測試：班表鬧鐘照設，另外多一個 1 分鐘後的 */
+function alarmTest() {
+  if (!alarmBridge) return;
+  const on = lsGet(ALARM_ON_KEY, '0') === '1';
+  alarmPlan = on ? alarmItems() : [];
+  const test = { at: Date.now() + 60e3, title: '測試鬧鐘・AA STAFF' };
+  alarmLastSync = Date.now();
+  alarmBridge.postMessage({ action: 'sync', alarms: [test, ...alarmPlan.map(a => ({ at: a.at, title: a.title }))] });
+  alarmTestPending = true;
+}
+let alarmTestPending = false;
+
+function alarmToggle(on) { lsSet(ALARM_ON_KEY, on ? '1' : '0'); alarmSync(true); }
+
+if (alarmBridge) {
+  document.getElementById('alarm-card').hidden = false;
+  document.getElementById('alarm-on').checked = lsGet(ALARM_ON_KEY, '0') === '1';
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alarmSync(false); });
+  setInterval(alarmWokeBtn, 60e3);
+}
+
 (async function initSync() {
   await schedPull();
   loadOverrides();
   render();
   // 每次打開頁面都把本機（含剛才拉回來的）資料完整推上雲端，不判斷雲端是否已有資料
   schedPush();
+  alarmSync(true);
 })();
 </script>
 </body>
