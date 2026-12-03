@@ -4880,7 +4880,9 @@ def _push_bark(title: str, body: str) -> bool:
     try:
         r = _requests.post(f"https://api.day.app/{key}",
                            json={"title": title, "body": body, "group": "AA STAFF",
-                                 "level": "timeSensitive", "sound": "minuet"},
+                                 "level": "timeSensitive", "sound": "minuet",
+                                 # 通知左邊的大圖換成 AA STAFF 圖示（iOS 15 以上；右下角仍有小 Bark 標誌）
+                                 "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png"},
                            timeout=8)
         return r.status_code == 200
     except Exception as e:
