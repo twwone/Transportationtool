@@ -3,6 +3,7 @@
 name = "aa-push-cron"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+workers_dev = false  # 只靠排程觸發，不需要公開網址
 
 [triggers]
 crons = ["*/2 * * * *"]
