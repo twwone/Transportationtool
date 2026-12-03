@@ -95,6 +95,7 @@ body {
 /* ── Tasks ── */
 .tasks { display: flex; flex-direction: column; gap: 12px; }
 .task-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.task-top > div { min-width: 0; }
 .route { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
 .route i { font-size: 0.9rem; color: var(--sub); margin: 0 4px; }
 .meta { font-size: 0.85rem; color: var(--sub); margin-top: 4px; line-height: 1.5; }
@@ -224,6 +225,30 @@ select, input[type=date], input[type=time] {
 }
 .hint { font-size: 0.78rem; color: var(--sub); line-height: 1.5; padding: 0 4px; }
 .msg { font-size: 0.85rem; color: var(--warn); min-height: 1em; padding: 0 4px; }
+.side { display: flex; flex-direction: column; gap: 24px; }
+
+/* ── 電腦版：左欄狀態＋任務、右欄表單 ── */
+@media (min-width: 768px) {
+  .header { width: 100%; max-width: 920px; margin: 0 auto; }
+  .header-title { font-size: 2.3rem; }
+  .wrap {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 28px; align-items: start;
+    max-width: 920px; margin: 0 auto; padding: 28px 24px 0;
+  }
+  .side { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow-y: auto; }
+  .card { padding: 22px 24px; }
+  .task.card { padding: 18px 20px; }
+  .task-actions .btn { padding: 9px; font-size: 0.82rem; }
+  .train-list { max-height: 440px; }
+  .train-tags { flex-direction: row; }
+  .btn:not(:disabled):hover { filter: brightness(0.96); }
+  .btn.primary:not(:disabled):hover { filter: brightness(1.08); }
+  .train:hover:not(.on) { background: var(--border); }
+  .check:hover, .swap:hover, .toggle:hover { filter: brightness(0.97); }
+  .pick-clear:hover { text-decoration: underline; }
+  .back-btn:hover { color: var(--accent); }
+}
 </style>
 </head>
 <body>
@@ -235,20 +260,22 @@ select, input[type=date], input[type=time] {
 </div>
 
 <div class="wrap">
-  <div class="card health" id="health">
-    <div class="dot"></div>
+  <div class="side">
+    <div class="card health" id="health">
+      <div class="dot"></div>
+      <div>
+        <div class="health-main" id="healthMain">讀取中…</div>
+        <div class="health-sub" id="healthSub"></div>
+      </div>
+    </div>
+
     <div>
-      <div class="health-main" id="healthMain">讀取中…</div>
-      <div class="health-sub" id="healthSub"></div>
+      <div class="section-label"><span>監控任務</span><span id="count"></span></div>
+      <div class="tasks" id="tasks"></div>
     </div>
   </div>
 
-  <div>
-    <div class="section-label"><span>監控任務</span><span id="count"></span></div>
-    <div class="tasks" id="tasks"></div>
-  </div>
-
-  <div>
+  <div class="main">
     <div class="section-label" id="formLabel"><span id="formTitle">新增任務</span></div>
     <form class="card form" id="form">
       <div class="row">
