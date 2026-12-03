@@ -543,6 +543,7 @@ main {
 .alarm-status { font-size: 0.8rem; font-weight: 600; color: var(--sub); margin-top: 8px; line-height: 1.45; }
 .alarm-status b { color: var(--text); }
 .alarm-status.err { color: #d93025; }
+.alarm-sub { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .alarm-switch { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
 .alarm-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
 .alarm-switch span {
@@ -627,6 +628,14 @@ main {
       <label class="alarm-switch"><input type="checkbox" id="alarm-on" onchange="alarmToggle(this.checked)"><span></span></label>
     </div>
     <div class="alarm-status" id="alarm-status"></div>
+    <div class="alarm-row alarm-sub">
+      <div>
+        <div class="alarm-title">前一晚提醒</div>
+        <div class="alarm-rule">每班前一天 21:00 通知明天幾點上班</div>
+      </div>
+      <label class="alarm-switch"><input type="checkbox" id="notice-on" onchange="noticeToggle(this.checked)"><span></span></label>
+    </div>
+    <div class="alarm-status" id="notice-status"></div>
     <button type="button" class="alarm-woke" id="alarm-woke" hidden onclick="alarmWoke()">我醒了，取消這班剩下的鬧鐘</button>
     <details class="alarm-list" id="alarm-list" hidden>
       <summary>iPhone 裡實際設定的鬧鐘（<span id="alarm-sys-n">0</span> 個）</summary>
@@ -1208,6 +1217,7 @@ document.getElementById('del-input').addEventListener('keydown', e => {
  * 時間一律以台灣時間（+08:00）計算。 */
 const ALARM_FROM = 80, ALARM_TO = 50, ALARM_STEP = 5, ALARM_DAYS = 14;
 const ALARM_ON_KEY = 'sched_alarm_on', ALARM_WOKE_KEY = 'sched_alarm_woke';
+const NOTICE_ON_KEY = 'sched_notice_on', NOTICE_HOUR = 21;
 const alarmBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aaAlarm;
 let alarmPlan = [], alarmLastSync = 0, alarmTimer = null;
 
@@ -1256,6 +1266,39 @@ function fmtTw(ms) {
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
+/* 前一晚提醒：每班前一天 21:00（台灣時間）一則本機通知；關掉時送空陣列＝清掉 */
+function noticeItems() {
+  if (lsGet(NOTICE_ON_KEY, '0') !== '1') return [];
+  const alarmOn = lsGet(ALARM_ON_KEY, '0') === '1', now = Date.now();
+  return upcomingShifts().map(sh => {
+    const tw = new Date(sh.start + 8 * 3600e3);
+    const at = Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() - 1, NOTICE_HOUR - 8, 0);
+    const body = `${sh.md}（${sh.dow}）` + (alarmOn ? `・鬧鐘 ${fmtTw(sh.start - ALARM_FROM * 60e3)} 開始響` : '・記得設鬧鐘');
+    return { at, title: `明天 ${sh.hhmm} 上班 ${sh.code}`, body, shift: sh };
+  }).filter(n => n.at > now);
+}
+let noticePlan = [];
+function noticePayload() {
+  noticePlan = noticeItems();
+  return noticePlan.map(n => ({ at: n.at, title: n.title, body: n.body }));
+}
+function noticeToggle(on) { lsSet(NOTICE_ON_KEY, on ? '1' : '0'); alarmSync(true); }
+function renderNotice(r) {
+  const el = document.getElementById('notice-status');
+  el.classList.remove('err');
+  if (lsGet(NOTICE_ON_KEY, '0') !== '1') { el.textContent = ''; return; }
+  if (r.noticeState === 'denied') {
+    el.classList.add('err');
+    el.innerHTML = '通知權限被關掉了：到 <b>設定 → AA STAFF → 通知</b> 打開';
+    return;
+  }
+  const n = r.noticeCount || 0;
+  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要提醒的班`; return; }
+  const f = noticePlan[0];
+  const d = new Date(f.at + 8 * 3600e3);
+  el.innerHTML = `已排 <b>${n}</b> 則，下一則：<b>${d.getUTCMonth() + 1}/${d.getUTCDate()} ${fmtTw(f.at)}</b>（${f.title}）`;
+}
+
 function alarmSync(force) {
   if (!alarmBridge) return;
   const on = lsGet(ALARM_ON_KEY, '0') === '1';
@@ -1264,7 +1307,8 @@ function alarmSync(force) {
   alarmPlan = on ? alarmItems() : [];
   document.getElementById('alarm-status').textContent = on ? '設定中…' : '';
   alarmBridge.postMessage({ action: on ? 'sync' : 'clear',
-                            alarms: alarmPlan.map(a => ({ at: a.at, title: a.title })) });
+                            alarms: alarmPlan.map(a => ({ at: a.at, title: a.title })),
+                            notices: noticePayload() });
   alarmWokeBtn();
 }
 function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(true), 400); }
@@ -1301,6 +1345,7 @@ function alarmQuery() {
 
 window.aaAlarmResult = function (r) {
   const el = document.getElementById('alarm-status');
+  if (r.noticeState !== undefined) renderNotice(r);
   if (Array.isArray(r.dates)) renderSysAlarms(r.dates);
   if (alarmStatusPending) { alarmStatusPending = false; return; }
   if (alarmTestPending && r.state === 'authorized') {
@@ -1351,7 +1396,8 @@ function alarmTest() {
   alarmPlan = on ? alarmItems() : [];
   const test = { at: Date.now() + 60e3, title: '測試鬧鐘・AA STAFF' };
   alarmLastSync = Date.now();
-  alarmBridge.postMessage({ action: 'sync', alarms: [test, ...alarmPlan.map(a => ({ at: a.at, title: a.title }))] });
+  alarmBridge.postMessage({ action: 'sync', alarms: [test, ...alarmPlan.map(a => ({ at: a.at, title: a.title }))],
+                            notices: noticePayload() });
   alarmTestPending = true;
 }
 let alarmTestPending = false;
@@ -1361,6 +1407,7 @@ function alarmToggle(on) { lsSet(ALARM_ON_KEY, on ? '1' : '0'); alarmSync(true);
 if (alarmBridge) {
   document.getElementById('alarm-card').hidden = false;
   document.getElementById('alarm-on').checked = lsGet(ALARM_ON_KEY, '0') === '1';
+  document.getElementById('notice-on').checked = lsGet(NOTICE_ON_KEY, '0') === '1';
   document.addEventListener('visibilitychange', () => { if (!document.hidden) alarmSync(false); });
   setInterval(alarmWokeBtn, 60e3);
   document.getElementById('alarm-list').addEventListener('toggle', e => { if (e.target.open) alarmQuery(); });
