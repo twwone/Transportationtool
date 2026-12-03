@@ -4916,6 +4916,40 @@ def _push_diff(flights: list, prev: dict, digests: dict) -> list:
     return msgs
 
 
+def _push_hm(ts) -> str:
+    return _dt.fromtimestamp(ts, _tz(_td(hours=8))).strftime("%H:%M") if ts else "—"
+
+
+def _push_departures(flights: list, prev: dict, today: str) -> dict:
+    """進港航班有沒有從出發地起飛（FR24）。回傳 {notion_id: (標題, 內容)}，只查還沒記錄起飛、
+    且 STA 在前 10 小時到後 2 小時之間的航班，省 FR24 請求。"""
+    now, todo = time.time(), []
+    for f in flights:
+        nid = f["notion_id"]
+        if prev.get(nid, {}).get("departed"):
+            continue
+        target = _ls_sta_ts(today, f.get("sta", ""))
+        if target is None or not (target - 10 * 3600 <= now <= target + 2 * 3600):
+            continue
+        no = (f.get("flight") or "").split("/")[0].strip().upper()
+        if _re.match(r"^[A-Z0-9]{2}\d{1,4}[A-Z]?$", no):
+            todo.append((nid, no, target))
+    if not todo:
+        return {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        legs_by_no = dict(zip([t[1] for t in todo], pool.map(_fr24_tpe_legs, [t[1] for t in todo])))
+    out = {}
+    for nid, no, target in todo:
+        legs = [l for l in (legs_by_no.get(no) or []) if l.get("sta")]
+        leg = min(legs, key=lambda l: abs(l["sta"] - target), default=None)
+        if not leg or abs(leg["sta"] - target) > 6 * 3600 or not leg.get("atd"):
+            continue
+        eta = leg.get("eta") or leg.get("sta")
+        out[nid] = (f"{no} 已起飛",
+                    f"{leg.get('origin') or '?'} → TPE・ATD {_push_hm(leg['atd'])}・ETA {_push_hm(eta)}")
+    return out
+
+
 @app.route("/api/push/check")
 def push_check():
     token = os.environ.get("PUSH_CRON_TOKEN", "")
@@ -4944,8 +4978,9 @@ def push_check():
                 if d is not None:
                     digests[nid] = d
 
+    departed = _push_departures(flights, prev, today)
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
-    msgs = [] if first_run else _push_diff(flights, prev, digests)
+    msgs = [] if first_run else _push_diff(flights, prev, digests) + list(departed.values())
     sent = 0
     if not dry:
         for title, body in msgs:
@@ -4959,6 +4994,8 @@ def push_check():
         digest = digests.get(nid) or prev.get(nid, {}).get("digest")
         if digest:
             rec["digest"] = digest
+        if nid in departed or prev.get(nid, {}).get("departed"):
+            rec["departed"] = True
         new_flights[nid] = rec
     if not dry:
         _push_state_save({"date": today, "flights": new_flights})
