@@ -419,7 +419,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 <div class="day-nav">
   <button class="day-btn" onclick="shiftDay(-1)"><i class="bi bi-chevron-left"></i> 前一天</button>
   <span class="day-label" id="dayLabel"></span>
-  <button class="day-btn" id="todayBtn" onclick="goToday()" style="visibility:hidden">回到今天 <i class="bi bi-chevron-right"></i></button>
+  <button class="day-btn" id="todayBtn" onclick="dayNext()">明天 <i class="bi bi-chevron-right"></i></button>
 </div>
 
 <div class="list" id="list"></div>
@@ -513,10 +513,20 @@ let _gateChanges = {};   // flight -> { from, to }，只在偵測到變更那次
 let _pinSaves    = 0;    // 釘選寫入中不拉雲端，免得舊資料蓋掉剛按的
 let _detailSeq   = 0;    // 開別班或關閉後，丟掉舊的附件與摘要回應
 
+let _isTomorrow = false;
+
 function _fmtDayLabel(dateStr, isToday) {
   if (!dateStr) return '';
   const [y, m, d] = dateStr.split('-');
-  return isToday ? `今天 ${m}/${d}` : `${m}/${d}`;
+  return isToday ? `今天 ${m}/${d}` : _isTomorrow ? `明天 ${m}/${d}` : `${m}/${d}`;
+}
+
+/* 右邊按鈕：今天 → 看明天；過去 → 回到今天；明天 → 不顯示（最多看到明天） */
+function dayNext() { _isToday ? shiftDay(1) : goToday(); }
+function _dayNavBtn() {
+  const b = document.getElementById('todayBtn');
+  b.style.visibility = _isTomorrow ? 'hidden' : 'visible';
+  b.innerHTML = _isToday ? '明天 <i class="bi bi-chevron-right"></i>' : '回到今天 <i class="bi bi-chevron-right"></i>';
 }
 
 function shiftDay(delta) {
@@ -862,7 +872,7 @@ function _zDist(t0, t1) {
 function render() {
   const listEl = document.getElementById('list');
   if (!_flights.length) {
-    const hint = _isToday ? '目前沒有亞洲航空集團的航班資料' : '這天沒有亞洲航空集團的航班資料';
+    const hint = _isToday ? '目前沒有亞洲航空集團的航班資料' : _isTomorrow ? 'OIC 還沒建明天的航班，晚點再看' : '這天沒有亞洲航空集團的航班資料';
     listEl.innerHTML = `<div class="empty-hint"><i class="bi bi-airplane hint-icon"></i>${hint}</div>`;
     return;
   }
@@ -945,6 +955,7 @@ async function loadFlights(manual, dateStr) {
     if (!res.ok) throw new Error(data.error || '載入失敗');
     _flights  = data.flights || [];
     _isToday  = data.is_today !== false;
+    _isTomorrow = !!data.is_tomorrow;
     _viewDate = _isToday ? null : data.date;
 
     // 登機門異動追蹤：只在看「今天」時比對，跟上次刷新的登機門不同就標記出來
@@ -965,7 +976,7 @@ async function loadFlights(manual, dateStr) {
 
     document.getElementById('updatedAt').textContent = data.updated_at ? `更新於 ${data.updated_at}` : '';
     document.getElementById('dayLabel').textContent = _fmtDayLabel(data.date, _isToday);
-    document.getElementById('todayBtn').style.visibility = _isToday ? 'hidden' : 'visible';
+    _dayNavBtn();
 
     // 只在看「今天」時才需要每 30 秒自動刷新，看歷史資料沒有必要一直打 API
     if (_isToday && !_loadTimer) _loadTimer = setInterval(async () => {

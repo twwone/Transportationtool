@@ -1,0 +1,45 @@
+<h2>A320 裝載順序</h2>
+<p class="subtitle">你們的 Loading Instruction 是怎麼分配的？選一個最接近的，或直接告訴我實際規則</p>
+
+<div style="margin-bottom:18px;padding:14px 16px;background:rgba(0,113,227,0.07);border-radius:14px">
+  <div style="font-size:0.75rem;font-weight:700;color:#0071e3;letter-spacing:0.05em;margin-bottom:8px">A320 貨艙（依 Thai AirAsia LIR）</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <span style="padding:5px 12px;background:#0071e3;color:#fff;border-radius:8px;font-size:0.82rem;font-weight:700">HOLD 1 FWD<br><span style="font-weight:400;font-size:0.72rem">MAX 3402 KG</span></span>
+    <span style="padding:5px 12px;background:#5856d6;color:#fff;border-radius:8px;font-size:0.82rem;font-weight:700">HOLD 3 AFT<br><span style="font-weight:400;font-size:0.72rem">MAX 2426 KG</span></span>
+    <span style="padding:5px 12px;background:#5856d6;color:#fff;border-radius:8px;font-size:0.82rem;font-weight:700">HOLD 4 AFT<br><span style="font-weight:400;font-size:0.72rem">MAX 2110 KG</span></span>
+    <span style="padding:5px 12px;background:#34c759;color:#fff;border-radius:8px;font-size:0.82rem;font-weight:700">HOLD 5 BULK<br><span style="font-weight:400;font-size:0.72rem">MAX 1497 KG</span></span>
+  </div>
+</div>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>先填 HOLD 1，剩下給 HOLD 4 → 3 → 5</h3>
+      <p>FWD 優先，AFT 依序補滿。HOLD 5 最後放零散行李。</p>
+      <div style="margin-top:8px;font-size:0.8rem;color:#86868b">例：800 KG → H1: 400 / H4: 300 / H3: 100 / H5: 0</div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>HOLD 1 與 HOLD 4 對等同時填，再給 HOLD 3，最後 HOLD 5</h3>
+      <p>FWD/AFT 同步維持平衡，這是最常見的航空業標準。</p>
+      <div style="margin-top:8px;font-size:0.8rem;color:#86868b">例：800 KG → H1: 350 / H4: 300 / H3: 150 / H5: 0</div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>有固定的重量區間對應表</h3>
+      <p>例如：≤500 KG 全放 HOLD 1；501–1200 KG 分 H1/H4；超過 1200 KG 再加 HOLD 3…</p>
+      <div style="margin-top:8px;font-size:0.8rem;color:#86868b">這種通常印在 LIR 的 Loading Table 上</div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:16px;padding:12px 14px;background:rgba(0,0,0,0.04);border-radius:12px;font-size:0.83rem;color:#555">
+  📋 如果你手邊有 LIR / Loading Instruction 的圖片或文字，直接貼給我更準確
+</div>

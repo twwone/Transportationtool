@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>可調整版 Mockup</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  color: #1d1d1f;
+  padding: 20px 16px 80px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.seg { display:flex;gap:4px;background:rgba(118,118,128,0.14);border-radius:14px;padding:4px;margin-bottom:18px; }
+.seg-btn { flex:1;padding:9px 0;border:none;border-radius:10px;background:transparent;color:#86868b;font-size:0.9rem;font-weight:700;font-family:inherit; }
+.seg-btn.active { background:#fff;color:#1d1d1f;box-shadow:0 1px 4px rgba(0,0,0,0.12); }
+.card { background:#fff;border-radius:20px;padding:18px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.card-title { font-size:0.78rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px; }
+.row2 { display:flex;gap:10px; }
+.field { flex:1; }
+.field label { display:block;font-size:0.68rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px; }
+.field input { width:100%;padding:13px 12px;font-size:1.15rem;font-weight:700;border:1.5px solid rgba(0,0,0,0.1);border-radius:12px;background:#f9f9fb;color:#1d1d1f;outline:none;font-family:inherit; }
+.avg-line { margin-top:10px;font-size:0.8rem;color:#86868b;background:rgba(0,113,227,0.07);border-radius:10px;padding:9px 11px; }
+.avg-line b { color:#0071e3; }
+.calc-btn { width:100%;padding:15px;border:none;border-radius:16px;background:linear-gradient(135deg,#2997ff,#0071e3);color:#fff;font-size:1rem;font-weight:700;font-family:inherit;cursor:pointer;margin-bottom:18px; }
+
+/* ── 可調整貨艙卡 ── */
+.section-label { font-size:0.72rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px; }
+
+.hold-card {
+  background:#fff;border-radius:18px;padding:14px 14px 12px;
+  margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,0.06);
+}
+.hold-card.disabled { opacity:0.45; }
+
+.hold-top { display:flex;align-items:center;gap:10px;margin-bottom:10px; }
+.hold-badge { font-size:0.72rem;font-weight:800;color:#fff;background:#0071e3;border-radius:8px;padding:3px 9px;flex-shrink:0; }
+.hold-badge.aft { background:#5856d6; }
+.hold-badge.bulk { background:#c7c7cc; }
+.hold-tag-name { font-size:0.82rem;font-weight:700;flex:1; }
+.hold-max-tag { font-size:0.68rem;color:#86868b; }
+
+.hold-body { display:flex;gap:8px;align-items:flex-end; }
+.hold-input-wrap { flex:1; }
+.hold-input-label { font-size:0.65rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px; }
+.hold-input {
+  width:100%;padding:11px 12px;font-size:1.1rem;font-weight:800;
+  border:2px solid rgba(0,113,227,0.3);border-radius:12px;
+  background:#f0f6ff;color:#0071e3;outline:none;font-family:inherit;
+  text-align:center;
+}
+.hold-input.aft { border-color:rgba(88,86,214,0.3);background:#f0f0ff;color:#5856d6; }
+.hold-input.disabled-input { border-color:rgba(0,0,0,0.08);background:#f9f9f9;color:#c7c7cc;pointer-events:none; }
+.hold-calc { flex:1;background:rgba(0,0,0,0.03);border-radius:12px;padding:11px 12px;text-align:center; }
+.hold-calc-kg { font-size:1rem;font-weight:800;color:#1d1d1f; }
+.hold-calc-kg.zero { color:#c7c7cc;font-weight:500; }
+.hold-calc-sub { font-size:0.65rem;color:#86868b;margin-top:2px; }
+
+/* bar */
+.hold-bar-area { margin-top:10px; }
+.hold-bar-row { display:flex;align-items:center;gap:8px; }
+.hold-bar-bg { flex:1;height:5px;background:#f2f2f7;border-radius:3px;overflow:hidden; }
+.hold-bar-fill { height:100%;border-radius:3px;transition:width 0.3s; }
+.bar-fwd { background:linear-gradient(90deg,#2997ff,#0071e3); }
+.bar-aft { background:linear-gradient(90deg,#7b79f7,#5856d6); }
+.bar-pct { font-size:0.68rem;font-weight:700;color:#86868b;width:30px;text-align:right;flex-shrink:0; }
+
+/* 剩餘件數 banner */
+.remain-banner {
+  background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:14px;
+  border:2px solid rgba(0,113,227,0.2);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.remain-label { font-size:0.8rem;color:#86868b; }
+.remain-val { font-size:1.05rem;font-weight:800;color:#0071e3; }
+.remain-val.warn { color:#ff3b30; }
+.remain-val.ok { color:#34c759; }
+
+/* 說明標籤 */
+.note-tag {
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:0.68rem;font-weight:700;padding:3px 9px;border-radius:6px;
+  background:rgba(0,113,227,0.1);color:#0071e3;margin-left:auto;
+}
+.note-tag.auto { background:rgba(52,199,89,0.12);color:#1a7a3a; }
+</style>
+</head>
+<body>
+
+<div style="margin-bottom:14px">
+  <div style="font-size:1.05rem;font-weight:800">貨艙裝載計算</div>
+  <div style="font-size:0.82rem;color:#86868b">LOAD &amp; TRIM SHEET</div>
+</div>
+
+<div class="seg">
+  <button class="seg-btn active">A320</button>
+  <button class="seg-btn">A321</button>
+</div>
+
+<!-- 輸入 -->
+<div class="card">
+  <div class="card-title">今日行李資料</div>
+  <div class="row2">
+    <div class="field"><label>總件數 PCS</label><input value="153"></div>
+    <div class="field"><label>總重量 KG</label><input value="2142"></div>
+  </div>
+  <div class="avg-line">平均每件：<b>14.0 KG</b></div>
+</div>
+
+<button class="calc-btn">⚡ 計算建議裝載</button>
+
+<!-- 剩餘件數 -->
+<div class="remain-banner">
+  <div>
+    <div class="remain-label">尚未分配件數</div>
+    <div style="font-size:0.72rem;color:#86868b">調整各艙件數，直到歸零</div>
+  </div>
+  <div class="remain-val ok">0 PCS ✓</div>
+</div>
+
+<!-- 各艙 -->
+<div class="section-label">貨艙分配 · 可自行調整</div>
+
+<!-- HOLD 1 -->
+<div class="hold-card">
+  <div class="hold-top">
+    <div class="hold-badge">HOLD 1</div>
+    <div class="hold-tag-name">FWD</div>
+    <div class="hold-max-tag">上限 80 件 / 3,402 KG</div>
+    <span class="note-tag auto">自動填入</span>
+  </div>
+  <div class="hold-body">
+    <div class="hold-input-wrap">
+      <div class="hold-input-label">件數（可修改）</div>
+      <input class="hold-input" type="number" value="80">
+    </div>
+    <div class="hold-calc">
+      <div class="hold-calc-kg">1,120 KG</div>
+      <div class="hold-calc-sub">= 80 × 14.0</div>
+    </div>
+  </div>
+  <div class="hold-bar-area">
+    <div class="hold-bar-row">
+      <div class="hold-bar-bg"><div class="hold-bar-fill bar-fwd" style="width:33%"></div></div>
+      <div class="bar-pct">33%</div>
+    </div>
+  </div>
+</div>
+
+<!-- HOLD 3 -->
+<div class="hold-card">
+  <div class="hold-top">
+    <div class="hold-badge aft">HOLD 3</div>
+    <div class="hold-tag-name">AFT</div>
+    <div class="hold-max-tag">上限 80 件 / 2,426 KG</div>
+    <span class="note-tag auto">自動填入</span>
+  </div>
+  <div class="hold-body">
+    <div class="hold-input-wrap">
+      <div class="hold-input-label">件數（可修改）</div>
+      <input class="hold-input aft" type="number" value="73">
+    </div>
+    <div class="hold-calc">
+      <div class="hold-calc-kg">1,022 KG</div>
+      <div class="hold-calc-sub">= 73 × 14.0</div>
+    </div>
+  </div>
+  <div class="hold-bar-area">
+    <div class="hold-bar-row">
+      <div class="hold-bar-bg"><div class="hold-bar-fill bar-aft" style="width:42%"></div></div>
+      <div class="bar-pct">42%</div>
+    </div>
+  </div>
+</div>
+
+<!-- HOLD 4 -->
+<div class="hold-card">
+  <div class="hold-top">
+    <div class="hold-badge aft">HOLD 4</div>
+    <div class="hold-tag-name">AFT</div>
+    <div class="hold-max-tag">上限 40 件 / 2,110 KG</div>
+  </div>
+  <div class="hold-body">
+    <div class="hold-input-wrap">
+      <div class="hold-input-label">件數（可修改）</div>
+      <input class="hold-input aft" type="number" value="0" placeholder="0">
+    </div>
+    <div class="hold-calc">
+      <div class="hold-calc-kg zero">— KG</div>
+      <div class="hold-calc-sub">未使用</div>
+    </div>
+  </div>
+  <div class="hold-bar-area">
+    <div class="hold-bar-row">
+      <div class="hold-bar-bg"><div class="hold-bar-fill bar-aft" style="width:0%"></div></div>
+      <div class="bar-pct">0%</div>
+    </div>
+  </div>
+</div>
+
+<!-- HOLD 5 -->
+<div class="hold-card disabled">
+  <div class="hold-top">
+    <div class="hold-badge bulk">HOLD 5</div>
+    <div class="hold-tag-name">BULK</div>
+    <div class="hold-max-tag">台北出發不使用</div>
+  </div>
+  <div class="hold-body">
+    <div class="hold-input-wrap">
+      <div class="hold-input-label">件數</div>
+      <input class="hold-input disabled-input" type="number" value="0" placeholder="0">
+    </div>
+    <div class="hold-calc">
+      <div class="hold-calc-kg zero">— KG</div>
+      <div class="hold-calc-sub">不裝</div>
+    </div>
+  </div>
+</div>
+
+<!-- 警示示意（超過件數的狀態） -->
+<div style="background:#fff;border-radius:14px;padding:14px 16px;margin-top:6px;border:2px solid rgba(255,59,48,0.25)">
+  <div style="font-size:0.8rem;font-weight:700;color:#ff3b30;margin-bottom:4px">超過上限示範</div>
+  <div style="font-size:0.78rem;color:#86868b">如果件數輸入 85（超過 HOLD 1 上限 80 件），輸入框變紅提示，剩餘件數也會變紅顯示。</div>
+  <input style="margin-top:8px;width:100%;padding:11px 12px;font-size:1.1rem;font-weight:800;border:2px solid #ff3b30;border-radius:12px;background:#fff5f5;color:#ff3b30;font-family:inherit;text-align:center" value="85" readonly>
+</div>
+
+</body>
+</html>

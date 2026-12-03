@@ -3619,8 +3619,10 @@ def asia_airlines_page():
 @app.route("/api/asia-airlines/flights")
 def asia_airlines_flights_api():
     today    = _asiaair_today()
+    # 最多看到明天（OIC 前一天就會陸續建隔天的航班），再往後一律回今天
+    tomorrow = (_dt.strptime(today, "%Y-%m-%d") + _td(days=1)).strftime("%Y-%m-%d")
     date_str = request.args.get("date", "").strip() or today
-    if not _re.match(r"^\d{4}-\d{2}-\d{2}$", date_str) or date_str > today:
+    if not _re.match(r"^\d{4}-\d{2}-\d{2}$", date_str) or date_str > tomorrow:
         date_str = today
     flights, ok = _asiaair_fetch(date_str)
     if not ok:
@@ -3629,6 +3631,7 @@ def asia_airlines_flights_api():
         "flights":     flights,
         "date":        date_str,
         "is_today":    date_str == today,
+        "is_tomorrow": date_str == tomorrow,
         "updated_at":  _tw_hms(),
     })
 

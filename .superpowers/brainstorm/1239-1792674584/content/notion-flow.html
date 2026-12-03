@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notion 整合流程</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #1d1d1f;
+  padding: 20px 16px 80px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+.sub { font-size: 0.82rem; color: #86868b; margin-bottom: 22px; }
+
+/* step */
+.step-row { display:flex; gap:12px; margin-bottom:18px; }
+.step-num {
+  width:28px; height:28px; border-radius:50%; flex-shrink:0;
+  background:linear-gradient(135deg,#2997ff,#0071e3); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.78rem; font-weight:800; margin-top:2px;
+}
+.step-body { flex:1; }
+.step-title { font-size:0.88rem; font-weight:800; margin-bottom:4px; }
+.step-desc { font-size:0.78rem; color:#86868b; line-height:1.5; }
+
+/* phone mockup */
+.phone {
+  background:#fff; border-radius:20px; padding:14px 14px 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  margin-bottom:8px;
+}
+.phone-bar { background:#f2f2f7; border-radius:10px; padding:9px 12px; margin-bottom:10px; font-size:0.8rem; font-weight:600; color:#1d1d1f; display:flex; align-items:center; gap:8px; }
+.phone-tag { font-size:0.62rem; font-weight:700; padding:2px 7px; border-radius:5px; }
+
+/* 航班列表 */
+.flight-list { }
+.flight-item {
+  display:flex; align-items:center; gap:10px; padding:11px 12px;
+  background:#f9f9fb; border-radius:12px; margin-bottom:8px;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+}
+.flight-item.selected { border-color: #0071e3; background: #f0f6ff; }
+.fl-icon { width:32px; height:32px; border-radius:8px; background:linear-gradient(135deg,#e0261f,#b91c1c); display:flex; align-items:center; justify-content:center; color:#fff; font-size:0.72rem; font-weight:800; flex-shrink:0; }
+.fl-info { flex:1; }
+.fl-no { font-size:0.85rem; font-weight:800; }
+.fl-route { font-size:0.72rem; color:#86868b; }
+.fl-check { color:#0071e3; font-size:1.1rem; }
+
+/* 解析結果 */
+.parse-card {
+  background:#fff; border-radius:18px; padding:14px 14px 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom:10px;
+}
+.parse-title { font-size:0.72rem; font-weight:700; color:#86868b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; }
+.parse-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #f2f2f7; }
+.parse-row:last-child { border-bottom:none; }
+.parse-label { font-size:0.82rem; color:#1d1d1f; display:flex; align-items:center; gap:6px; }
+.parse-val { font-size:0.85rem; font-weight:700; }
+.parse-val.crew { color:#5856d6; }
+.parse-val.tool { color:#ff9500; }
+.parse-val.trash { color:#86868b; }
+.parse-val.bag { color:#0071e3; }
+
+.ai-badge { font-size:0.62rem; font-weight:700; padding:2px 6px; border-radius:5px; background:rgba(88,86,214,0.12); color:#5856d6; }
+
+/* 不確定提示 */
+.uncertain-row { background:rgba(255,149,0,0.1); border-radius:10px; padding:9px 11px; margin:8px 0; display:flex; align-items:center; gap:8px; }
+.uncertain-row .u-icon { color:#ff9500; flex-shrink:0; }
+.uncertain-row .u-text { font-size:0.76rem; color:#7a5500; line-height:1.4; }
+
+/* divider */
+.divider { border:none; border-top:1px solid rgba(0,0,0,0.07); margin:18px 0; }
+
+.note { background:#fff; border-radius:14px; padding:12px 14px; font-size:0.78rem; color:#86868b; line-height:1.5; }
+.note b { color:#1d1d1f; }
+</style>
+</head>
+<body>
+
+<h2>讀取 Notion 落地資料</h2>
+<div class="sub">整合流程設計說明</div>
+
+<!-- STEP 1 -->
+<div class="step-row">
+  <div class="step-num">1</div>
+  <div class="step-body">
+    <div class="step-title">選今天的入境航班</div>
+    <div class="step-desc">從亞洲航空航班清單抓今天落地的班次，點選要計算的那班</div>
+    <div class="phone" style="margin-top:10px">
+      <div class="phone-bar">📋 今日入境班次</div>
+      <div class="flight-list">
+        <div class="flight-item">
+          <div class="fl-icon">FD</div>
+          <div class="fl-info">
+            <div class="fl-no">FD-103</div>
+            <div class="fl-route">BKK → TPE · 落地 07:40</div>
+          </div>
+        </div>
+        <div class="flight-item selected">
+          <div class="fl-icon">FD</div>
+          <div class="fl-info">
+            <div class="fl-no">FD-105</div>
+            <div class="fl-route">BKK → TPE · 落地 11:20 ✓ 已選</div>
+          </div>
+          <div class="fl-check">✓</div>
+        </div>
+        <div class="flight-item">
+          <div class="fl-icon">FD</div>
+          <div class="fl-info">
+            <div class="fl-no">FD-107</div>
+            <div class="fl-route">DMK → TPE · 落地 15:05</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<!-- STEP 2 -->
+<div class="step-row">
+  <div class="step-num">2</div>
+  <div class="step-body">
+    <div class="step-title">AI 解析 Notion 頁面</div>
+    <div class="step-desc">用既有的 Gemini 摘要 API 讀取該航班的 CPM 電報 / 附件，自動抓出各艙的特殊項目</div>
+    <div class="phone" style="margin-top:10px">
+      <div class="parse-card">
+        <div class="parse-title">FD-105 落地裝載 <span class="ai-badge">AI 解析</span></div>
+        <div class="parse-row">
+          <div class="parse-label">🧳 行李（落地）</div>
+          <div class="parse-val bag">HOLD 1 + HOLD 3</div>
+        </div>
+        <div class="parse-row">
+          <div class="parse-label">👔 組員行李</div>
+          <div class="parse-val crew">HOLD 1 · 3 件</div>
+        </div>
+        <div class="parse-row">
+          <div class="parse-label">🔧 Toolbox</div>
+          <div class="parse-val tool">HOLD 4 · 1 件</div>
+        </div>
+        <div class="parse-row">
+          <div class="parse-label">🗑 垃圾</div>
+          <div class="parse-val trash">HOLD 3 · 待確認</div>
+        </div>
+      </div>
+      <div class="uncertain-row">
+        <div class="u-icon">⚠️</div>
+        <div class="u-text">垃圾件數 AI 無法確認，請自行填入或跳過</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<!-- STEP 3 -->
+<div class="step-row">
+  <div class="step-num">3</div>
+  <div class="step-body">
+    <div class="step-title">確認後進入裝載計算</div>
+    <div class="step-desc">確認特殊項目，再輸入今日出發行李總數 → 系統計算建議分配</div>
+    <div class="phone" style="margin-top:10px">
+      <div style="font-size:0.78rem;color:#86868b;margin-bottom:8px">特殊項目已預填，行李重量手動輸入</div>
+      <div style="background:#f0f6ff;border-radius:12px;padding:11px;font-size:0.85rem;font-weight:700;color:#0071e3;text-align:center">
+        → 自動帶入貨艙計算頁面
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<!-- 問題 -->
+<div class="note">
+  <b>想確認一件事：</b><br><br>
+  Notion 頁面裡的裝載資料，是<b>純文字 / CPM 電報格式</b>，還是<b>圖片（Load Sheet 截圖）</b>？<br><br>
+  • 如果是文字，AI 可以直接解析出來<br>
+  • 如果是圖片，就需要用 Gemini Vision 來讀，準確率會稍低，有些數字要人工確認
+</div>
+
+</body>
+</html>

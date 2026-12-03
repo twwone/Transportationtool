@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>完整操作流程</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #1d1d1f;
+  padding: 24px 16px 80px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+.sub { font-size: 0.8rem; color: #86868b; margin-bottom: 24px; }
+
+/* ── 流程節點 ── */
+.flow { display:flex; flex-direction:column; gap:0; }
+
+.node {
+  display:flex; gap:12px; align-items:flex-start;
+  position:relative;
+}
+
+/* 左側時間軸線 */
+.node::before {
+  content:'';
+  position:absolute;
+  left: 19px;
+  top: 40px;
+  bottom: -16px;
+  width: 2px;
+  background: linear-gradient(to bottom, rgba(0,113,227,0.25), rgba(0,113,227,0.08));
+  z-index: 0;
+}
+.node:last-child::before { display:none; }
+
+.node-left { flex-shrink:0; z-index:1; }
+.node-circle {
+  width: 38px; height: 38px; border-radius: 50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size: 0.9rem; font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0,113,227,0.2);
+}
+.node-circle.you   { background: linear-gradient(135deg,#2997ff,#0071e3); color:#fff; }
+.node-circle.sys   { background: #fff; color:#0071e3; border:2px solid rgba(0,113,227,0.3); }
+.node-circle.ai    { background: linear-gradient(135deg,#7b79f7,#5856d6); color:#fff; }
+.node-circle.done  { background: linear-gradient(135deg,#34d399,#059669); color:#fff; }
+
+.node-body {
+  flex:1; background:#fff; border-radius:16px; padding:13px 14px;
+  margin-bottom:16px; box-shadow:0 1px 4px rgba(0,0,0,0.07);
+}
+.node-label {
+  font-size:0.62rem; font-weight:700; letter-spacing:0.06em;
+  text-transform:uppercase; margin-bottom:5px;
+}
+.node-label.you  { color:#0071e3; }
+.node-label.sys  { color:#86868b; }
+.node-label.ai   { color:#5856d6; }
+.node-label.done { color:#059669; }
+
+.node-title { font-size:0.92rem; font-weight:800; margin-bottom:4px; }
+.node-desc  { font-size:0.76rem; color:#86868b; line-height:1.5; }
+
+/* 內嵌小螢幕 */
+.mini-screen {
+  background:#f9f9fb; border-radius:10px; padding:9px 11px;
+  margin-top:8px; font-size:0.76rem; line-height:1.5;
+}
+.mini-screen.dark { background:#1c1c1e; color:#f5f5f7; }
+.row-pair { display:flex; gap:6px; margin-top:6px; }
+.chip {
+  flex:1; text-align:center; padding:6px 4px; border-radius:8px;
+  font-size:0.72rem; font-weight:700;
+}
+.chip.blue  { background:rgba(0,113,227,0.1); color:#0071e3; }
+.chip.pur   { background:rgba(88,86,214,0.1); color:#5856d6; }
+.chip.green { background:rgba(52,199,89,0.12); color:#059669; }
+.chip.gray  { background:rgba(0,0,0,0.06); color:#86868b; }
+.chip.orange{ background:rgba(255,149,0,0.1); color:#b25000; }
+
+.bar-row { display:flex; gap:6px; align-items:center; margin-top:6px; }
+.bar-label { font-size:0.7rem; width:48px; flex-shrink:0; color:#86868b; }
+.bar-bg { flex:1; height:7px; background:#f2f2f7; border-radius:4px; overflow:hidden; }
+.bar-fill { height:100%; border-radius:4px; }
+.bar-fwd { background:linear-gradient(90deg,#2997ff,#0071e3); }
+.bar-aft { background:linear-gradient(90deg,#7b79f7,#5856d6); }
+.bar-pct { font-size:0.7rem; font-weight:700; width:28px; text-align:right; flex-shrink:0; color:#1d1d1f; }
+
+/* 分隔線（選擇岔路） */
+.branch {
+  background:#fff; border-radius:14px; padding:10px 13px; margin-bottom:16px;
+  border-left:3px solid #ff9500; box-shadow:0 1px 4px rgba(0,0,0,0.06);
+  margin-left:50px;
+}
+.branch-title { font-size:0.72rem; font-weight:700; color:#b25000; margin-bottom:5px; }
+.branch-opts { display:flex; gap:6px; }
+.branch-opt {
+  flex:1; text-align:center; padding:7px 4px; border-radius:9px;
+  font-size:0.72rem; font-weight:700;
+}
+.branch-opt.a { background:rgba(0,113,227,0.1); color:#0071e3; }
+.branch-opt.b { background:rgba(0,0,0,0.05); color:#86868b; }
+
+/* 圖例 */
+.legend {
+  display:flex; gap:12px; flex-wrap:wrap;
+  margin-bottom:20px; font-size:0.72rem; color:#86868b;
+}
+.legend-item { display:flex; align-items:center; gap:5px; }
+.legend-dot { width:10px; height:10px; border-radius:50%; }
+</style>
+</head>
+<body>
+
+<h2>完整操作流程</h2>
+<div class="sub">從打開頁面到拿到裝載結果的每一步</div>
+
+<!-- 圖例 -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#0071e3"></div>你的操作</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#86868b;border:1.5px solid rgba(0,113,227,0.4)"></div>系統自動</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#5856d6"></div>AI 處理</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#059669"></div>完成</div>
+</div>
+
+<div class="flow">
+
+  <!-- 1 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle you">1</div></div>
+    <div class="node-body">
+      <div class="node-label you">你的操作</div>
+      <div class="node-title">打開貨艙裝載計算頁面</div>
+      <div class="node-desc">從交通助理首頁點進去，選機型 A320 / A321</div>
+      <div class="mini-screen">
+        <div class="row-pair">
+          <div class="chip blue">A320</div>
+          <div class="chip gray">A321</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle you">2</div></div>
+    <div class="node-body">
+      <div class="node-label you">你的操作</div>
+      <div class="node-title">選今天入境班次</div>
+      <div class="node-desc">系統自動列出今天的入境航班，點選要對的那班</div>
+      <div class="mini-screen">
+        <div style="font-size:0.7rem;color:#86868b;margin-bottom:5px">今日入境</div>
+        <div style="padding:6px 8px;background:rgba(0,113,227,0.08);border-radius:8px;font-size:0.78rem;font-weight:700;color:#0071e3">✓ FD-105 · BKK→TPE · 11:20</div>
+        <div style="padding:6px 8px;margin-top:4px;font-size:0.78rem;color:#86868b">FD-107 · DMK→TPE · 15:05</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle sys" style="font-size:0.7rem">自動</div></div>
+    <div class="node-body">
+      <div class="node-label sys">系統自動</div>
+      <div class="node-title">從 Notion 抓 Load Sheet 截圖</div>
+      <div class="node-desc">後端去該航班的 Notion 頁面找圖片，回傳給 Gemini Vision</div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle ai">AI</div></div>
+    <div class="node-body">
+      <div class="node-label ai">AI 處理</div>
+      <div class="node-title">Gemini Vision 解析截圖</div>
+      <div class="node-desc">讀出各艙的組員行李、Toolbox、垃圾位置與件數，標出信心程度</div>
+      <div class="mini-screen dark" style="font-size:0.72rem">
+        <div style="color:rgba(255,255,255,0.45);margin-bottom:4px">解析結果</div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);padding:4px 0">
+          <span>👔 組員行李</span><span style="color:#34c759">● HOLD1 · 3件</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);padding:4px 0">
+          <span>🔧 Toolbox</span><span style="color:#34c759">● HOLD4 · 1件</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:4px 0">
+          <span>🗑 垃圾</span><span style="color:#ff9500">● HOLD3 · 待確認</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle you">5</div></div>
+    <div class="node-body">
+      <div class="node-label you">你的操作</div>
+      <div class="node-title">確認落地資料</div>
+      <div class="node-desc">看到解析結果，有疑問可以點縮圖開原始 Load Sheet 截圖對照，橘色的項目確認或修改</div>
+      <div class="mini-screen" style="display:flex;gap:8px;align-items:center">
+        <div style="width:50px;height:38px;background:#1c1c1e;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:rgba(255,255,255,0.6);flex-shrink:0;cursor:pointer">🔍 原圖</div>
+        <div style="flex:1;font-size:0.72rem;color:#86868b">點縮圖開原始截圖<br>對照確認數字</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle you">6</div></div>
+    <div class="node-body">
+      <div class="node-label you">你的操作</div>
+      <div class="node-title">輸入今日出發行李</div>
+      <div class="node-desc">填入今天出發的行李總件數與總重量</div>
+      <div class="mini-screen">
+        <div class="row-pair">
+          <div class="chip blue">153 PCS</div>
+          <div class="chip blue">2,142 KG</div>
+        </div>
+        <div style="margin-top:6px;font-size:0.7rem;color:#86868b;text-align:center">平均每件 14.0 KG</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle sys" style="font-size:0.7rem">自動</div></div>
+    <div class="node-body">
+      <div class="node-label sys">系統自動</div>
+      <div class="node-title">計算建議裝載方案</div>
+      <div class="node-desc">依 A320 邏輯：HOLD1 先裝 80件，裝不下溢出到 HOLD3，再到 HOLD4。HOLD5 台北不裝。</div>
+      <div class="mini-screen">
+        <div class="bar-row">
+          <div class="bar-label">HOLD 1</div>
+          <div class="bar-bg"><div class="bar-fill bar-fwd" style="width:33%"></div></div>
+          <div class="bar-pct">80件</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">HOLD 3</div>
+          <div class="bar-bg"><div class="bar-fill bar-aft" style="width:30%"></div></div>
+          <div class="bar-pct">73件</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label" style="color:#c7c7cc">HOLD 4</div>
+          <div class="bar-bg"><div class="bar-fill bar-aft" style="width:0%"></div></div>
+          <div class="bar-pct" style="color:#c7c7cc">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle you">8</div></div>
+    <div class="node-body">
+      <div class="node-label you">你的操作（選擇性）</div>
+      <div class="node-title">手動微調各艙件數</div>
+      <div class="node-desc">每個艙的件數都可以直接改，剩餘件數 banner 即時顯示，改到歸零才算完成</div>
+      <div class="mini-screen">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(52,199,89,0.1);border-radius:8px;padding:7px 10px">
+          <div style="font-size:0.72rem;color:#86868b">尚未分配</div>
+          <div style="font-size:0.88rem;font-weight:800;color:#059669">0 PCS ✓</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 完成 -->
+  <div class="node">
+    <div class="node-left"><div class="node-circle done">✓</div></div>
+    <div class="node-body">
+      <div class="node-label done">完成</div>
+      <div class="node-title">裝載方案確定</div>
+      <div class="node-desc">每個艙顯示件數 + 重量 + 佔上限百分比，可截圖帶去現場</div>
+      <div class="mini-screen">
+        <div class="row-pair">
+          <div class="chip blue">H1: 80件 / 1,120 KG</div>
+          <div class="chip pur">H3: 73件 / 1,022 KG</div>
+        </div>
+        <div class="row-pair">
+          <div class="chip gray">H4: 未使用</div>
+          <div class="chip gray">H5: 台北不裝</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 岔路說明 -->
+<div style="margin-top:4px;background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,0.06)">
+  <div style="font-size:0.75rem;font-weight:700;color:#ff9500;margin-bottom:8px">⚠️ 沒有 Notion 資料 / 略過的情況</div>
+  <div style="font-size:0.78rem;color:#86868b;line-height:1.5">
+    步驟 2 可以按「略過，直接手動輸入」→ 跳過步驟 3–5，直接到步驟 6 輸入行李，組員行李 / Toolbox / 垃圾自己填
+  </div>
+</div>
+
+</body>
+</html>

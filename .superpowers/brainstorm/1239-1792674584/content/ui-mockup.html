@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新版貨艙計算 UI Mockup</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  color: #1d1d1f;
+  padding: 20px 16px 60px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+.subtitle { font-size: 0.82rem; color: #86868b; margin-bottom: 20px; }
+
+/* 機型 */
+.seg { display:flex;gap:4px;background:rgba(118,118,128,0.14);border-radius:14px;padding:4px;margin-bottom:18px; }
+.seg-btn { flex:1;padding:9px 0;border:none;border-radius:10px;background:transparent;color:#86868b;font-size:0.9rem;font-weight:700;font-family:inherit;cursor:pointer; }
+.seg-btn.active { background:#fff;color:#1d1d1f;box-shadow:0 1px 4px rgba(0,0,0,0.12); }
+
+/* 輸入卡 */
+.card { background:#fff;border-radius:20px;padding:18px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.card-title { font-size:0.78rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px;display:flex;align-items:center;gap:6px; }
+.row2 { display:flex;gap:10px; }
+.field { flex:1; }
+.field label { display:block;font-size:0.68rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px; }
+.field input {
+  width:100%;padding:13px 12px;font-size:1.15rem;font-weight:700;
+  border:1.5px solid rgba(0,0,0,0.1);border-radius:12px;
+  background:#f9f9fb;color:#1d1d1f;outline:none;font-family:inherit;
+}
+.field input:focus { border-color:#0071e3; }
+.avg-line { margin-top:10px;font-size:0.8rem;color:#86868b;background:rgba(0,113,227,0.07);border-radius:10px;padding:9px 11px; }
+.avg-line b { color:#0071e3; }
+
+/* 計算按鈕 */
+.calc-btn {
+  width:100%;padding:15px;border:none;border-radius:16px;
+  background:linear-gradient(135deg,#2997ff,#0071e3);color:#fff;
+  font-size:1rem;font-weight:700;font-family:inherit;cursor:pointer;
+  margin-bottom:18px;letter-spacing:-0.01em;
+}
+
+/* 結果 */
+.result-title { font-size:0.72rem;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;margin-top:2px; }
+.hold-result {
+  background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:10px;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06);
+  display:flex;align-items:center;gap:12px;
+}
+.hold-result.h1 { border-left:4px solid #0071e3; }
+.hold-result.h3 { border-left:4px solid #5856d6; }
+.hold-result.h4 { border-left:4px solid #5856d6; }
+.hold-result.h5 { border-left:4px solid #c7c7cc;opacity:0.55; }
+.hold-badge { font-size:0.75rem;font-weight:800;color:#fff;background:#0071e3;border-radius:8px;padding:3px 9px;flex-shrink:0;letter-spacing:0.02em; }
+.hold-result.h3 .hold-badge { background:#5856d6; }
+.hold-result.h4 .hold-badge { background:#5856d6; }
+.hold-result.h5 .hold-badge { background:#c7c7cc; }
+.hold-info { flex:1; }
+.hold-main { font-size:1rem;font-weight:800;color:#1d1d1f; }
+.hold-main.empty { color:#c7c7cc;font-weight:500;font-size:0.88rem; }
+.hold-sub { font-size:0.72rem;color:#86868b;margin-top:2px; }
+.hold-bar-wrap { width:80px;flex-shrink:0; }
+.hold-bar-bg { height:6px;background:#f2f2f7;border-radius:3px;overflow:hidden; }
+.hold-bar-fill { height:100%;border-radius:3px;background:linear-gradient(90deg,#2997ff,#0071e3);transition:width 0.5s; }
+.hold-result.h3 .hold-bar-fill { background:linear-gradient(90deg,#7b79f7,#5856d6); }
+.hold-result.h4 .hold-bar-fill { background:linear-gradient(90deg,#7b79f7,#5856d6); }
+.hold-result.h5 .hold-bar-fill { background:#c7c7cc; }
+
+/* 總計 */
+.summary-card { background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.summary-row { display:flex;justify-content:space-between;align-items:center;padding:5px 0; }
+.summary-row+.summary-row { border-top:1px solid rgba(0,0,0,0.06); }
+.summary-label { font-size:0.82rem;color:#86868b; }
+.summary-val { font-size:0.88rem;font-weight:700;color:#1d1d1f; }
+
+/* label */
+.label-tag { display:inline-block;font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:0.04em;background:rgba(0,113,227,0.1);color:#0071e3; }
+</style>
+</head>
+<body>
+
+<div style="margin-bottom:14px">
+  <h2>貨艙裝載計算</h2>
+  <div class="subtitle">LOAD &amp; TRIM SHEET · 智慧分配版</div>
+</div>
+
+<!-- 機型 -->
+<div class="seg">
+  <button class="seg-btn active">A320</button>
+  <button class="seg-btn">A321</button>
+</div>
+
+<!-- 輸入 -->
+<div class="card">
+  <div class="card-title">📦 今日行李資料</div>
+  <div class="row2">
+    <div class="field">
+      <label>總件數 PCS</label>
+      <input type="number" value="153" readonly>
+    </div>
+    <div class="field">
+      <label>總重量 KG</label>
+      <input type="number" value="2142" readonly>
+    </div>
+  </div>
+  <div class="avg-line">平均每件：<b>14.0 KG</b></div>
+</div>
+
+<!-- 計算按鈕 -->
+<button class="calc-btn">⚡ 計算最佳裝載方式</button>
+
+<!-- 結果 -->
+<div class="result-title">建議裝載方案 · A320</div>
+
+<div class="hold-result h1">
+  <div class="hold-badge">HOLD 1</div>
+  <div class="hold-info">
+    <div class="hold-main">80 件 &nbsp;/&nbsp; 1,120 KG</div>
+    <div class="hold-sub">FWD · 限制 3,402 KG &nbsp;<span class="label-tag">33%</span></div>
+  </div>
+  <div class="hold-bar-wrap">
+    <div class="hold-bar-bg"><div class="hold-bar-fill" style="width:33%"></div></div>
+  </div>
+</div>
+
+<div class="hold-result h3">
+  <div class="hold-badge">HOLD 3</div>
+  <div class="hold-info">
+    <div class="hold-main">73 件 &nbsp;/&nbsp; 1,022 KG</div>
+    <div class="hold-sub">AFT · 限制 2,426 KG &nbsp;<span class="label-tag" style="background:rgba(88,86,214,0.1);color:#5856d6">42%</span></div>
+  </div>
+  <div class="hold-bar-wrap">
+    <div class="hold-bar-bg"><div class="hold-bar-fill" style="width:42%"></div></div>
+  </div>
+</div>
+
+<div class="hold-result h4">
+  <div class="hold-badge">HOLD 4</div>
+  <div class="hold-info">
+    <div class="hold-main empty">未使用</div>
+    <div class="hold-sub">AFT · 限制 2,110 KG</div>
+  </div>
+  <div class="hold-bar-wrap">
+    <div class="hold-bar-bg"><div class="hold-bar-fill" style="width:0%"></div></div>
+  </div>
+</div>
+
+<div class="hold-result h5">
+  <div class="hold-badge">HOLD 5</div>
+  <div class="hold-info">
+    <div class="hold-main empty">不裝（台北）</div>
+    <div class="hold-sub">BULK · 此站不使用</div>
+  </div>
+  <div class="hold-bar-wrap">
+    <div class="hold-bar-bg"><div class="hold-bar-fill" style="width:0%"></div></div>
+  </div>
+</div>
+
+<!-- 總計 -->
+<div class="summary-card">
+  <div class="summary-row">
+    <div class="summary-label">總裝載件數</div>
+    <div class="summary-val">153 PCS</div>
+  </div>
+  <div class="summary-row">
+    <div class="summary-label">總裝載重量</div>
+    <div class="summary-val">2,142 KG</div>
+  </div>
+  <div class="summary-row">
+    <div class="summary-label">使用艙數</div>
+    <div class="summary-val">2 / 4</div>
+  </div>
+</div>
+
+<div style="text-align:center;font-size:0.75rem;color:#86868b;margin-top:6px">
+  👆 這是 153 件 / 2142 KG 的範例結果，方便確認版型
+</div>
+
+</body>
+</html>

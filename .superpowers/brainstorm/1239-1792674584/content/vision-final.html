@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>最終設計</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #1d1d1f;
+  padding: 20px 16px 80px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.topbar {
+  display:flex; align-items:center; gap:8px; margin-bottom:18px;
+}
+.back { color:#0071e3; font-size:0.88rem; font-weight:500; }
+.topbar-title { flex:1; text-align:center; }
+.topbar-title-zh { font-size:1rem; font-weight:800; }
+.topbar-title-en { font-size:0.65rem; color:#86868b; font-weight:500; }
+.spacer { width:40px; }
+
+/* seg */
+.seg { display:flex; gap:4px; background:rgba(118,118,128,0.14); border-radius:14px; padding:4px; margin-bottom:16px; }
+.seg-btn { flex:1; padding:9px 0; border:none; border-radius:10px; background:transparent; color:#86868b; font-size:0.9rem; font-weight:700; font-family:inherit; }
+.seg-btn.active { background:#fff; color:#1d1d1f; box-shadow:0 1px 4px rgba(0,0,0,0.12); }
+
+.card { background:#fff; border-radius:20px; padding:16px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+.card-title { font-size:0.75rem; font-weight:700; color:#86868b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; }
+
+/* 行李輸入 */
+.row2 { display:flex; gap:10px; }
+.field { flex:1; }
+.field label { display:block; font-size:0.65rem; font-weight:700; color:#86868b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:5px; }
+.field input { width:100%; padding:12px; font-size:1.15rem; font-weight:700; border:1.5px solid rgba(0,0,0,0.1); border-radius:12px; background:#f9f9fb; color:#1d1d1f; outline:none; font-family:inherit; }
+.avg-line { margin-top:9px; font-size:0.78rem; color:#86868b; background:rgba(0,113,227,0.07); border-radius:10px; padding:8px 11px; }
+.avg-line b { color:#0071e3; }
+
+/* Notion 區塊 */
+.notion-block {
+  background:#fff; border-radius:20px; padding:16px; margin-bottom:12px;
+  box-shadow:0 1px 3px rgba(0,0,0,0.06); border:1.5px solid rgba(88,86,214,0.18);
+}
+.notion-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.notion-icon { width:28px; height:28px; border-radius:7px; background:linear-gradient(135deg,#7b79f7,#5856d6); display:flex; align-items:center; justify-content:center; font-size:0.72rem; color:#fff; font-weight:800; flex-shrink:0; }
+.notion-label { flex:1; }
+.notion-label-main { font-size:0.85rem; font-weight:700; }
+.notion-label-sub { font-size:0.68rem; color:#86868b; }
+.notion-badge { font-size:0.62rem; font-weight:700; padding:2px 7px; border-radius:5px; background:rgba(52,199,89,0.12); color:#1a7a3a; }
+
+/* 縮圖 + 查看按鈕 */
+.thumb-row { display:flex; gap:10px; align-items:stretch; margin-bottom:12px; }
+.thumb-box {
+  width:90px; flex-shrink:0; border-radius:12px; overflow:hidden;
+  background:#1c1c1e; position:relative; cursor:pointer;
+  display:flex; flex-direction:column;
+}
+.thumb-img {
+  flex:1; background:linear-gradient(160deg,#2c2c2e,#3a3a3c);
+  display:flex; flex-direction:column; gap:3px; padding:8px 6px;
+}
+.thumb-row-line { height:5px; border-radius:2px; background:rgba(255,255,255,0.18); }
+.thumb-row-line.val { background:rgba(255,255,255,0.4); }
+.thumb-enlarge {
+  background:rgba(0,0,0,0.6); color:#fff; text-align:center;
+  font-size:0.6rem; font-weight:700; padding:4px;
+  display:flex; align-items:center; justify-content:center; gap:3px;
+}
+.thumb-side { flex:1; display:flex; flex-direction:column; gap:6px; }
+.thumb-side-row {
+  flex:1; background:#f9f9fb; border-radius:10px; padding:8px 10px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.thumb-side-label { font-size:0.72rem; color:#86868b; }
+.thumb-side-val { font-size:0.82rem; font-weight:700; }
+
+/* 解析欄位 */
+.parse-rows { }
+.parse-row {
+  display:flex; align-items:center; gap:10px;
+  padding:9px 0; border-bottom:1px solid #f2f2f7;
+}
+.parse-row:last-child { border-bottom:none; }
+.parse-icon { font-size:1rem; flex-shrink:0; width:24px; text-align:center; }
+.parse-info { flex:1; }
+.parse-name { font-size:0.82rem; font-weight:600; }
+.parse-loc { font-size:0.7rem; color:#86868b; margin-top:1px; }
+.parse-val-wrap { display:flex; align-items:center; gap:5px; }
+.parse-val { font-size:0.85rem; font-weight:800; }
+.conf-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.conf-high { background:#34c759; }
+.conf-med  { background:#ff9500; }
+.conf-low  { background:#ff3b30; }
+.edit-chip {
+  font-size:0.65rem; font-weight:700; padding:2px 7px; border-radius:6px;
+  background:#fff8ee; color:#ff9500; border:1px solid rgba(255,149,0,0.3);
+  cursor:pointer;
+}
+
+/* 計算按鈕 */
+.calc-btn {
+  width:100%; padding:15px; border:none; border-radius:16px;
+  background:linear-gradient(135deg,#2997ff,#0071e3); color:#fff;
+  font-size:0.95rem; font-weight:700; font-family:inherit; cursor:pointer;
+  margin-bottom:8px;
+}
+.skip-btn {
+  width:100%; padding:11px; border:none; border-radius:14px;
+  background:rgba(0,0,0,0.05); color:#86868b;
+  font-size:0.82rem; font-weight:600; font-family:inherit; cursor:pointer;
+}
+
+/* Modal overlay */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.85);
+  display:flex; align-items:center; justify-content:center;
+  z-index:999; padding:16px;
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+.modal-img-card {
+  background:#1c1c1e; border-radius:20px; width:100%; max-width:440px;
+  overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,0.6);
+}
+.modal-img-topbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 16px; border-bottom:1px solid rgba(255,255,255,0.1);
+}
+.modal-img-title { color:#f5f5f7; font-size:0.88rem; font-weight:700; }
+.modal-close {
+  background:rgba(255,255,255,0.1); border:none; color:#f5f5f7;
+  font-size:0.78rem; font-weight:700; padding:5px 12px; border-radius:8px;
+  cursor:pointer; font-family:inherit;
+}
+.modal-img-body {
+  padding:16px;
+  background:linear-gradient(160deg,#2c2c2e,#1c1c1e);
+  min-height:200px; display:flex; flex-direction:column; gap:5px;
+}
+/* 模擬 load sheet table */
+.ls-table { width:100%; border-collapse:collapse; }
+.ls-table th { font-size:0.62rem; color:rgba(255,255,255,0.5); padding:4px 6px; text-align:center; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.06); }
+.ls-table td { font-size:0.72rem; color:rgba(255,255,255,0.85); padding:6px; text-align:center; border:1px solid rgba(255,255,255,0.1); font-weight:600; }
+.ls-table td.empty { color:rgba(255,255,255,0.25); }
+.ls-table td.highlight { color:#2997ff; }
+.modal-note { padding:10px 16px 14px; font-size:0.73rem; color:rgba(255,255,255,0.45); text-align:center; }
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <span class="back">‹ 返回</span>
+  <div class="topbar-title">
+    <div class="topbar-title-zh">貨艙裝載計算</div>
+    <div class="topbar-title-en">LOAD &amp; TRIM SHEET</div>
+  </div>
+  <div class="spacer"></div>
+</div>
+
+<!-- 機型 -->
+<div class="seg">
+  <button class="seg-btn active">A320</button>
+  <button class="seg-btn">A321</button>
+</div>
+
+<!-- 行李輸入 -->
+<div class="card">
+  <div class="card-title">今日出發行李</div>
+  <div class="row2">
+    <div class="field"><label>總件數 PCS</label><input value="153"></div>
+    <div class="field"><label>總重量 KG</label><input value="2142"></div>
+  </div>
+  <div class="avg-line">平均每件：<b>14.0 KG</b></div>
+</div>
+
+<!-- Notion 落地資料 -->
+<div class="notion-block">
+  <div class="notion-header">
+    <div class="notion-icon">N</div>
+    <div class="notion-label">
+      <div class="notion-label-main">FD-105 落地資料</div>
+      <div class="notion-label-sub">BKK → TPE · 落地 11:20 · AI 解析完成</div>
+    </div>
+    <div class="notion-badge">✓ 已讀取</div>
+  </div>
+
+  <!-- 縮圖 + 查看原圖按鈕 -->
+  <div class="thumb-row">
+    <div class="thumb-box" onclick="document.getElementById('imgModal').style.display='flex'">
+      <div class="thumb-img">
+        <div class="thumb-row-line"></div>
+        <div class="thumb-row-line val"></div>
+        <div class="thumb-row-line val"></div>
+        <div class="thumb-row-line"></div>
+        <div class="thumb-row-line val"></div>
+        <div class="thumb-row-line"></div>
+        <div class="thumb-row-line val"></div>
+      </div>
+      <div class="thumb-enlarge">🔍 查看原圖</div>
+    </div>
+    <div class="thumb-side">
+      <div class="thumb-side-row">
+        <div class="thumb-side-label">航班</div>
+        <div class="thumb-side-val">FD-105</div>
+      </div>
+      <div class="thumb-side-row">
+        <div class="thumb-side-label">落地</div>
+        <div class="thumb-side-val">11:20</div>
+      </div>
+      <div class="thumb-side-row">
+        <div class="thumb-side-label">機型</div>
+        <div class="thumb-side-val">A320</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 解析欄位 -->
+  <div class="parse-rows">
+    <div class="parse-row">
+      <div class="parse-icon">👔</div>
+      <div class="parse-info">
+        <div class="parse-name">組員行李 D</div>
+        <div class="parse-loc">HOLD 1</div>
+      </div>
+      <div class="parse-val-wrap">
+        <div class="conf-dot conf-high"></div>
+        <div class="parse-val">3 件</div>
+      </div>
+    </div>
+    <div class="parse-row">
+      <div class="parse-icon">🔧</div>
+      <div class="parse-info">
+        <div class="parse-name">Toolbox</div>
+        <div class="parse-loc">HOLD 4</div>
+      </div>
+      <div class="parse-val-wrap">
+        <div class="conf-dot conf-high"></div>
+        <div class="parse-val">1 件</div>
+      </div>
+    </div>
+    <div class="parse-row">
+      <div class="parse-icon">🗑</div>
+      <div class="parse-info">
+        <div class="parse-name">垃圾</div>
+        <div class="parse-loc">HOLD 3 · 數量不確定</div>
+      </div>
+      <div class="parse-val-wrap">
+        <div class="conf-dot conf-low"></div>
+        <div class="parse-val" style="color:#86868b">—</div>
+        <div class="edit-chip">確認</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="calc-btn">⚡ 計算建議裝載</button>
+<button class="skip-btn">略過 Notion 資料，手動輸入</button>
+
+<!-- 圖片 Modal -->
+<div class="modal-overlay" id="imgModal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-img-card">
+    <div class="modal-img-topbar">
+      <div class="modal-img-title">FD-105 Load Sheet 原圖</div>
+      <button class="modal-close" onclick="document.getElementById('imgModal').style.display='none'">關閉</button>
+    </div>
+    <div class="modal-img-body">
+      <table class="ls-table">
+        <tr>
+          <th>HOLD</th><th>B 行李</th><th>D 組員</th><th>C 貨物</th><th>垃圾</th>
+        </tr>
+        <tr>
+          <td>HOLD 1</td>
+          <td class="highlight">80 PCS</td>
+          <td class="highlight">3 PCS</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+        </tr>
+        <tr>
+          <td>HOLD 3</td>
+          <td class="highlight">73 PCS</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+          <td>?</td>
+        </tr>
+        <tr>
+          <td>HOLD 4</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+        </tr>
+        <tr>
+          <td>HOLD 5</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+          <td class="empty">—</td>
+        </tr>
+      </table>
+    </div>
+    <div class="modal-note">點空白處關閉 · 以實際 Notion 截圖為準</div>
+  </div>
+</div>
+
+</body>
+</html>

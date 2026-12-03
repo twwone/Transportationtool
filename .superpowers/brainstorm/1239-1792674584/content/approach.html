@@ -1,0 +1,41 @@
+<h2>新版貨艙裝載計算 — 設計方向</h2>
+<p class="subtitle">你說「輸入今天行李總重，系統幫你算」— 先確認計算邏輯的方向</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>平衡 FWD / AFT</h3>
+      <p>前艙（HOLD 1/2）與後艙（HOLD 3/4/5）盡量平均分配，維持飛機重心平衡。這是業界最常見的邏輯，簡單易懂。</p>
+      <div style="margin-top:10px;padding:10px;background:rgba(0,113,227,0.08);border-radius:10px;font-size:0.85rem">
+        例：1000 KG → HOLD 1 : 500 KG、HOLD 4 : 500 KG
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>依艙門順序填滿</h3>
+      <p>從 FWD DOOR 往後依序填，填滿才換下一個艙。適合快速裝卸，地勤不用記哪個艙放多少。</p>
+      <div style="margin-top:10px;padding:10px;background:rgba(0,113,227,0.08);border-radius:10px;font-size:0.85rem">
+        例：1000 KG → HOLD 1 : 1000 KG（未超限就全放這裡）
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>依你公司 SOP 的固定分配比例</h3>
+      <p>例如 Thai AirAsia 有固定的 Loading Instruction，按官方比例分配。系統內建比例表，輸入總重就直接套用。</p>
+      <div style="margin-top:10px;padding:10px;background:rgba(0,113,227,0.08);border-radius:10px;font-size:0.85rem">
+        例：LIR 規定 HOLD 1 放 40%、HOLD 4 放 35%、HOLD 5 放 25%
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:20px;padding:14px;background:rgba(255,149,0,0.1);border-radius:12px;font-size:0.84rem;color:#7a5500">
+  💡 不確定的話選 <strong>A（平衡 FWD/AFT）</strong>，最通用，也可以之後再調整比例。
+</div>

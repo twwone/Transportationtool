@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圖片解析設計</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #1d1d1f;
+  padding: 20px 16px 80px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+h2 { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+.sub { font-size: 0.82rem; color: #86868b; margin-bottom: 20px; }
+
+.card { background:#fff; border-radius:20px; padding:16px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,0.07); }
+.card-title { font-size:0.75rem; font-weight:700; color:#86868b; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:12px; }
+
+/* 圖片預覽 */
+.img-preview {
+  background: #1c1c1e; border-radius:14px; padding:0;
+  aspect-ratio: 16/10; display:flex; align-items:center; justify-content:center;
+  margin-bottom:10px; overflow:hidden; position:relative;
+}
+.img-mock {
+  width:100%; height:100%;
+  background: linear-gradient(135deg, #2c2c2e 0%, #3a3a3c 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:6px; padding:16px;
+}
+.img-mock-row {
+  display:flex; gap:6px; width:100%;
+}
+.img-mock-cell {
+  flex:1; height:18px; background:rgba(255,255,255,0.12); border-radius:3px;
+  font-size:0.55rem; color:rgba(255,255,255,0.5); display:flex; align-items:center; justify-content:center;
+}
+.img-mock-cell.val { background:rgba(255,255,255,0.2); color:rgba(255,255,255,0.85); font-weight:700; }
+.img-mock-header {
+  width:100%; height:14px; background:rgba(255,255,255,0.08); border-radius:3px; margin-bottom:4px;
+}
+
+/* 解析狀態 */
+.parse-status {
+  display:flex; align-items:center; gap:8px;
+  font-size:0.8rem; padding:10px 12px; border-radius:12px; margin-bottom:10px;
+}
+.parse-status.done { background:rgba(52,199,89,0.1); color:#1a7a3a; }
+.parse-status.warn { background:rgba(255,149,0,0.1); color:#7a5500; }
+
+/* 解析結果表 */
+.result-table { width:100%; border-collapse:collapse; }
+.result-table th {
+  font-size:0.65rem; font-weight:700; color:#86868b; text-transform:uppercase;
+  letter-spacing:0.04em; padding:0 0 8px; text-align:left;
+}
+.result-table th:last-child { text-align:right; }
+.result-table td { padding:8px 0; border-top:1px solid #f2f2f7; font-size:0.85rem; vertical-align:middle; }
+.result-table td:last-child { text-align:right; }
+
+.conf-dot {
+  display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px;
+}
+.conf-high { background:#34c759; }
+.conf-med  { background:#ff9500; }
+.conf-low  { background:#ff3b30; }
+
+.editable-val {
+  display:inline-flex; align-items:center; gap:4px;
+  background:#f2f2f7; border-radius:8px; padding:4px 10px;
+  font-weight:700; cursor:pointer; border:1.5px solid transparent;
+}
+.editable-val.need-check { background:#fff8ee; border-color:#ff9500; color:#7a5500; }
+.editable-val .edit-icon { font-size:0.65rem; opacity:0.5; }
+
+.conf-legend {
+  display:flex; gap:14px; margin-top:12px; padding-top:10px;
+  border-top:1px solid #f2f2f7; font-size:0.7rem; color:#86868b;
+}
+.conf-legend span { display:flex; align-items:center; gap:4px; }
+
+/* 底部按鈕 */
+.btn-primary {
+  width:100%; padding:14px; border:none; border-radius:16px;
+  background:linear-gradient(135deg,#2997ff,#0071e3); color:#fff;
+  font-size:0.95rem; font-weight:700; font-family:inherit; cursor:pointer; margin-bottom:8px;
+}
+.btn-secondary {
+  width:100%; padding:12px; border:none; border-radius:14px;
+  background:rgba(0,113,227,0.1); color:#0071e3;
+  font-size:0.88rem; font-weight:700; font-family:inherit; cursor:pointer;
+}
+
+.note { background:#fff; border-radius:14px; padding:13px 15px; font-size:0.78rem; color:#86868b; line-height:1.55; margin-bottom:14px; }
+.note b { color:#1d1d1f; }
+</style>
+</head>
+<body>
+
+<h2>圖片 → AI 解析落地資料</h2>
+<div class="sub">用 Gemini Vision 讀 Load Sheet 截圖，結果需要人工確認</div>
+
+<!-- 圖片預覽 -->
+<div class="card">
+  <div class="card-title">Notion 上的 Load Sheet 截圖（示意）</div>
+  <div class="img-preview">
+    <div class="img-mock">
+      <div class="img-mock-header"></div>
+      <div class="img-mock-row">
+        <div class="img-mock-cell">HOLD 1</div>
+        <div class="img-mock-cell">HOLD 3</div>
+        <div class="img-mock-cell">HOLD 4</div>
+        <div class="img-mock-cell">HOLD 5</div>
+      </div>
+      <div class="img-mock-row">
+        <div class="img-mock-cell val">80B</div>
+        <div class="img-mock-cell val">73B</div>
+        <div class="img-mock-cell val">—</div>
+        <div class="img-mock-cell val">—</div>
+      </div>
+      <div class="img-mock-row">
+        <div class="img-mock-cell val">3D</div>
+        <div class="img-mock-cell val">—</div>
+        <div class="img-mock-cell val">1C</div>
+        <div class="img-mock-cell val">—</div>
+      </div>
+      <div class="img-mock-row">
+        <div class="img-mock-cell">TOOLBOX</div>
+        <div class="img-mock-cell val">HOLD4</div>
+        <div class="img-mock-cell">TRASH</div>
+        <div class="img-mock-cell val">H3?</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="parse-status done">
+    ✅ Gemini Vision 解析完成，3 項高信心，1 項需確認
+  </div>
+  <div class="parse-status warn">
+    ⚠️ 垃圾位置模糊，圖片右下角可能有遮擋，請人工確認
+  </div>
+</div>
+
+<!-- 解析結果 -->
+<div class="card">
+  <div class="card-title">解析結果（點選可修改）</div>
+  <table class="result-table">
+    <tr>
+      <th>項目</th>
+      <th>艙位</th>
+      <th>數量 / 備註</th>
+    </tr>
+    <tr>
+      <td>🧳 行李 B</td>
+      <td><span class="editable-val"><span class="conf-dot conf-high"></span>H1 + H3</span></td>
+      <td><span class="editable-val"><span class="conf-dot conf-high"></span>153 件</span></td>
+    </tr>
+    <tr>
+      <td>👔 組員行李 D</td>
+      <td><span class="editable-val"><span class="conf-dot conf-high"></span>HOLD 1</span></td>
+      <td><span class="editable-val"><span class="conf-dot conf-high"></span>3 件</span></td>
+    </tr>
+    <tr>
+      <td>🔧 Toolbox</td>
+      <td><span class="editable-val"><span class="conf-dot conf-high"></span>HOLD 4</span></td>
+      <td><span class="editable-val"><span class="conf-dot conf-med"></span>1 件</span></td>
+    </tr>
+    <tr>
+      <td>🗑 垃圾</td>
+      <td><span class="editable-val need-check"><span class="conf-dot conf-low"></span>HOLD 3？ ✎</span></td>
+      <td><span class="editable-val need-check"><span class="conf-dot conf-low"></span>待確認 ✎</span></td>
+    </tr>
+  </table>
+  <div class="conf-legend">
+    <span><span class="conf-dot conf-high"></span>高信心</span>
+    <span><span class="conf-dot conf-med"></span>中信心</span>
+    <span><span class="conf-dot conf-low"></span>需確認</span>
+  </div>
+</div>
+
+<!-- 說明 -->
+<div class="note">
+  <b>設計重點：</b>信心低的欄位自動標橘色提醒，點一下就可以手動改。<br>
+  你不需要管高信心的資料，只要處理橘色的就好。確認完直接進裝載計算。
+</div>
+
+<button class="btn-primary">確認並進入裝載計算 →</button>
+<button class="btn-secondary">略過，直接手動輸入</button>
+
+</body>
+</html>
