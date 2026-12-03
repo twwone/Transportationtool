@@ -1,0 +1,8 @@
+# AA STAFF 推播排程：每 2 分鐘叫交通助理比對 Notion OIC 看板，有變動就推 Bark
+# 部署：cd push-worker && npx wrangler deploy && npx wrangler secret put PUSH_CRON_TOKEN
+name = "aa-push-cron"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["*/2 * * * *"]

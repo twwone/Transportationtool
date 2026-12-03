@@ -3493,7 +3493,8 @@ def _asiaair_fetch_raw(date_str: str):
     def to_row(bid, entry):
         if not entry or entry.get("type") != "page":
             return None
-        row = {"notion_id": bid, "has_detail": bool(entry.get("content"))}
+        row = {"notion_id": bid, "has_detail": bool(entry.get("content")),
+               "edited": entry.get("last_edited_time") or 0}
         for pid, val in entry.get("properties", {}).items():
             name = "flight" if pid == "title" else id_to_name.get(pid, pid)
             row[name] = _asiaair_plain_text(val)
@@ -3587,6 +3588,7 @@ def _asiaair_fetch(date_str: str):
         clean.setdefault("status", "Not started")  # Notion 未設定狀態時不會存屬性，預設等同「未開始」
         clean["notion_id"]  = row["notion_id"]
         clean["has_detail"] = row["has_detail"]
+        clean["edited"]     = row.get("edited") or 0
         flights.append(clean)
 
     flights.sort(key=lambda f: (f.get("date", ""), f.get("std", "")))
@@ -4788,6 +4790,190 @@ def flight_live_api():
 
     return jsonify(data)
 
+
+
+# ──────────────────────────────────────────────
+#  AA STAFF 推播：定時比對 Notion OIC 看板，有變動就用 Bark 推到手機
+#  公司 Notion 只能讀公開頁面（沒有整合權限 → 不能用 Webhook），所以由外部排程每分鐘打
+#  /api/push/check?token=...；狀態（上次看到的內容）存 Supabase user_configs。
+#  環境變數：BARK_KEY（Bark 推播 key）、PUSH_CRON_TOKEN（排程呼叫用的密碼）
+# ──────────────────────────────────────────────
+_PUSH_STATE_KEY = "aa_push_state_v1"
+_PUSH_FIELDS = [  # (欄位, 顯示名稱)：這些欄位變了才通知
+    ("acft_reg", "REG"), ("gate", "GATE"), ("sta", "STA"), ("std", "STD"), ("eta", "ETA"),
+    ("cgo", "CGO"), ("spcl", "SPCL"), ("gse", "GSE"), ("als", "ALS"), ("rmk", "RMK"), ("status", "Status"),
+]
+_PUSH_SUPA_KEY = "sb_publishable_5Gw7rYaKnI3_fzcNpLbmwA_h0CgB7Fv"  # 跟班表同步同一把公開 key
+
+
+def _push_supa():
+    url = os.environ.get("SUPABASE_URL", _SUPA_BASE)
+    key = os.environ.get("SUPABASE_SERVICE_KEY") or _PUSH_SUPA_KEY
+    return url, {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+
+def _push_state_load() -> "dict | None":
+    url, hdr = _push_supa()
+    try:
+        r = _requests.get(f"{url}/rest/v1/user_configs?sync_key=eq.{_PUSH_STATE_KEY}&select=config",
+                          headers=hdr, timeout=8)
+        r.raise_for_status()
+        rows = r.json()
+        return (rows[0].get("config") or {}) if rows else {}
+    except Exception as e:
+        app.logger.error(f"_push_state_load: {e}")
+        return None
+
+
+def _push_state_save(state: dict) -> bool:
+    url, hdr = _push_supa()
+    try:
+        r = _requests.post(f"{url}/rest/v1/user_configs",
+                           headers={**hdr, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                           json={"sync_key": _PUSH_STATE_KEY, "config": state,
+                                 "updated_at": _dt.now(_tz.utc).isoformat()},
+                           timeout=8)
+        return r.status_code < 300
+    except Exception as e:
+        app.logger.error(f"_push_state_save: {e}")
+        return False
+
+
+def _push_digest(notion_id: str) -> "dict | None":
+    """OIC 頁面內容摘要：附件檔名＋文字簽章（只讀一次 loadPageChunk，不換簽名網址）"""
+    space_id = _asiaair_get_space_id()
+    if not space_id:
+        return None
+    try:
+        r = _requests.post(
+            f"https://{_ASIAAIR_NOTION_DOMAIN}/api/v3/loadPageChunk",
+            headers={"x-notion-space-id": space_id},
+            json={"pageId": notion_id, "limit": 100, "cursor": {"stack": []},
+                  "chunkNumber": 0, "verticalColumns": False},
+            timeout=10,
+        )
+        r.raise_for_status()
+        blocks = r.json().get("recordMap", {}).get("block", {})
+    except Exception as e:
+        app.logger.error(f"_push_digest: {e}")
+        return None
+    root = blocks.get(notion_id, {}).get("value", {}).get("value", {})
+    files, texts = {}, []
+    for bid in root.get("content", []) or []:
+        b = blocks.get(bid, {}).get("value", {}).get("value", {})
+        t, props = b.get("type"), b.get("properties", {})
+        if t in ("image", "file", "pdf"):
+            source = _asiaair_plain_text(props.get("source", []))
+            name = _asiaair_plain_text(props.get("title", [])) or source.split("?")[0].rsplit("/", 1)[-1] or t
+            files[f"{bid}:{source}"] = _urlparse.unquote(name)
+        elif t in ("text", "bulleted_list", "numbered_list", "to_do", "callout"):
+            txt = _asiaair_plain_text(props.get("title", []))
+            if txt.strip():
+                texts.append(txt)
+    return {"files": files, "text": hashlib.sha1("\n".join(texts).encode("utf-8")).hexdigest()[:12]}
+
+
+def _push_bark(title: str, body: str) -> bool:
+    key = os.environ.get("BARK_KEY", "").strip()
+    if not key:
+        return False
+    try:
+        r = _requests.post(f"https://api.day.app/{key}",
+                           json={"title": title, "body": body, "group": "AA STAFF",
+                                 "level": "timeSensitive", "sound": "minuet"},
+                           timeout=8)
+        return r.status_code == 200
+    except Exception as e:
+        app.logger.error(f"_push_bark: {e}")
+        return False
+
+
+def _push_diff(flights: list, prev: dict, digests: dict) -> list:
+    """比對這次和上次，回傳要推的 [(標題, 內容)]"""
+    msgs = []
+    for f in flights:
+        nid, fl = f["notion_id"], f.get("flight", "")
+        old = prev.get(nid)
+        if old is None:
+            parts = [x for x in (f.get("acft_reg"), f.get("gate") and f"GATE {f['gate']}",
+                                 f.get("std") and f"STD {f['std']}") if x]
+            msgs.append((f"新航班 {fl}", "・".join(parts) or "OIC 看板新增"))
+            continue
+        changes = []
+        for k, label in _PUSH_FIELDS:
+            a, b = (old.get(k) or "").strip(), (f.get(k) or "").strip()
+            if a != b:
+                changes.append(f"{label} {a or '—'} → {b or '—'}")
+        d_new, d_old = digests.get(nid), old.get("digest")
+        if d_new and d_old:
+            added = [n for s, n in d_new["files"].items() if s not in d_old.get("files", {})]
+            if added:
+                changes.append("新附件：" + "、".join(added))
+            elif d_new["text"] != d_old.get("text") or len(d_new["files"]) != len(d_old.get("files", {})):
+                changes.append("頁面內容更新")
+        if changes:
+            msgs.append((f"{fl} 更新", "\n".join(changes)))
+    return msgs
+
+
+@app.route("/api/push/check")
+def push_check():
+    token = os.environ.get("PUSH_CRON_TOKEN", "")
+    if not token or not hmac.compare_digest(request.args.get("token", ""), token):
+        return jsonify({"error": "unauthorized"}), 401
+    dry = request.args.get("dry") == "1"
+    today = _asiaair_today()
+    flights, ok = _asiaair_fetch(today)
+    if not ok or flights is None:
+        return jsonify({"ok": False, "error": "notion"}), 503
+    state = _push_state_load()
+    if state is None:
+        return jsonify({"ok": False, "error": "state"}), 503
+
+    first_run = state.get("date") != today
+    prev = {} if first_run else state.get("flights", {})
+
+    # 只有頁面被編輯過（或第一次看到且有內容）才讀內容摘要，省 Notion 請求
+    need = [f["notion_id"] for f in flights if f.get("has_detail") and (
+        f["notion_id"] not in prev or prev[f["notion_id"]].get("edited") != f.get("edited")
+        or "digest" not in prev[f["notion_id"]])]
+    digests = {}
+    if need:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for nid, d in zip(need, pool.map(_push_digest, need)):
+                if d is not None:
+                    digests[nid] = d
+
+    # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
+    msgs = [] if first_run else _push_diff(flights, prev, digests)
+    sent = 0
+    if not dry:
+        for title, body in msgs:
+            sent += _push_bark(title, body)
+
+    new_flights = {}
+    for f in flights:
+        nid = f["notion_id"]
+        rec = {k: f.get(k, "") for k, _ in _PUSH_FIELDS}
+        rec["edited"] = f.get("edited")
+        digest = digests.get(nid) or prev.get(nid, {}).get("digest")
+        if digest:
+            rec["digest"] = digest
+        new_flights[nid] = rec
+    if not dry:
+        _push_state_save({"date": today, "flights": new_flights})
+    return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
+                    "digests": len(digests), "messages": [{"title": t, "body": b} for t, b in msgs],
+                    "sent": sent, "dry": dry})
+
+
+@app.route("/api/push/test")
+def push_test():
+    token = os.environ.get("PUSH_CRON_TOKEN", "")
+    if not token or not hmac.compare_digest(request.args.get("token", ""), token):
+        return jsonify({"error": "unauthorized"}), 401
+    ok = _push_bark("AA STAFF 推播測試", "收到這則就代表推播設定成功")
+    return jsonify({"ok": ok, "bark_key_set": bool(os.environ.get("BARK_KEY"))})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5566))
