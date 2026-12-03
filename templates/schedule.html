@@ -543,7 +543,20 @@ main {
 .alarm-status { font-size: 0.8rem; font-weight: 600; color: var(--sub); margin-top: 8px; line-height: 1.45; }
 .alarm-status b { color: var(--text); }
 .alarm-status.err { color: #d93025; }
-.alarm-sub { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.alarm-sub { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.alarm-sum { font-size: 0.78rem; font-weight: 600; color: var(--sub); margin-top: 2px; }
+.alarm-sum.on { color: var(--accent); }
+.alarm-sum.err { color: #d93025; }
+.alarm-more { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.alarm-more > summary {
+  font-size: 0.8rem; font-weight: 600; color: var(--sub); cursor: pointer; list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.alarm-more > summary::-webkit-details-marker { display: none; }
+.alarm-more > summary::before { content: '› '; display: inline-block; transition: transform .2s; }
+.alarm-more[open] > summary::before { transform: rotate(90deg); }
+.alarm-more .alarm-rule { margin-top: 10px; }
+.alarm-more .alarm-status { margin-top: 4px; }
 .alarm-switch { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
 .alarm-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
 .alarm-switch span {
@@ -623,25 +636,30 @@ main {
     <div class="alarm-row">
       <div>
         <div class="alarm-title">上班鬧鐘</div>
-        <div class="alarm-rule">上班前 80 分鐘起每 5 分鐘響，響到前 50 分鐘</div>
+        <div class="alarm-sum" id="alarm-sum">關閉</div>
       </div>
       <label class="alarm-switch"><input type="checkbox" id="alarm-on" onchange="alarmToggle(this.checked)"><span></span></label>
     </div>
-    <div class="alarm-status" id="alarm-status"></div>
     <div class="alarm-row alarm-sub">
       <div>
         <div class="alarm-title">前一晚提醒</div>
-        <div class="alarm-rule">每班前一天 23:00 通知明天幾點上班</div>
+        <div class="alarm-sum" id="notice-sum">關閉</div>
       </div>
       <label class="alarm-switch"><input type="checkbox" id="notice-on" onchange="noticeToggle(this.checked)"><span></span></label>
     </div>
-    <div class="alarm-status" id="notice-status"></div>
     <button type="button" class="alarm-woke" id="alarm-woke" hidden onclick="alarmWoke()">我醒了，取消這班剩下的鬧鐘</button>
-    <details class="alarm-list" id="alarm-list" hidden>
-      <summary>iPhone 裡實際設定的鬧鐘（<span id="alarm-sys-n">0</span> 個）</summary>
-      <div id="alarm-sys"></div>
+    <details class="alarm-more">
+      <summary>詳細</summary>
+      <div class="alarm-rule">上班鬧鐘：上班前 80 分鐘起每 5 分鐘響，響到前 50 分鐘（未來 14 天）</div>
+      <div class="alarm-status" id="alarm-status"></div>
+      <div class="alarm-rule">前一晚提醒：每班前一天 23:00 通知明天幾點上班</div>
+      <div class="alarm-status" id="notice-status"></div>
+      <details class="alarm-list" id="alarm-list" hidden>
+        <summary>iPhone 裡實際設定的鬧鐘（<span id="alarm-sys-n">0</span> 個）</summary>
+        <div id="alarm-sys"></div>
+      </details>
+      <button type="button" class="alarm-test" id="alarm-test" onclick="alarmTest()">測試：1 分鐘後響一次</button>
     </details>
-    <button type="button" class="alarm-test" id="alarm-test" onclick="alarmTest()">測試：1 分鐘後響一次</button>
   </div>
   <div class="cal-dow-row">
     <span class="cal-dow wknd">日</span>
@@ -1282,21 +1300,30 @@ function noticePayload() {
   noticePlan = noticeItems();
   return noticePlan.map(n => ({ at: n.at, title: n.title, body: n.body }));
 }
+function setSum(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'alarm-sum' + (cls ? ' ' + cls : '');
+}
+function mdOf(ms) { const d = new Date(ms + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; }
+
 function noticeToggle(on) { lsSet(NOTICE_ON_KEY, on ? '1' : '0'); alarmSync(true); }
 function renderNotice(r) {
   const el = document.getElementById('notice-status');
   el.classList.remove('err');
-  if (lsGet(NOTICE_ON_KEY, '0') !== '1') { el.textContent = ''; return; }
+  if (lsGet(NOTICE_ON_KEY, '0') !== '1') { el.textContent = ''; setSum('notice-sum', '關閉'); return; }
   if (r.noticeState === 'denied') {
     el.classList.add('err');
     el.innerHTML = '通知權限被關掉了：到 <b>設定 → AA STAFF → 通知</b> 打開';
+    setSum('notice-sum', '通知權限被關掉了，點「詳細」看怎麼開', 'err');
     return;
   }
   const n = r.noticeCount || 0;
-  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要提醒的班`; return; }
+  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要提醒的班`; setSum('notice-sum', `${ALARM_DAYS} 天內沒有班`); return; }
   const f = noticePlan[0];
   const d = new Date(f.at + 8 * 3600e3);
   el.innerHTML = `已排 <b>${n}</b> 則，下一則：<b>${d.getUTCMonth() + 1}/${d.getUTCDate()} ${fmtTw(f.at)}</b>（${f.title}）`;
+  setSum('notice-sum', `下一則 ${mdOf(f.at)} ${fmtTw(f.at)}`, 'on');
 }
 
 function alarmSync(force) {
@@ -1306,6 +1333,7 @@ function alarmSync(force) {
   alarmLastSync = Date.now();
   alarmPlan = on ? alarmItems() : [];
   document.getElementById('alarm-status').textContent = on ? '設定中…' : '';
+  if (on) setSum('alarm-sum', '設定中…');
   alarmBridge.postMessage({ action: on ? 'sync' : 'clear',
                             alarms: alarmPlan.map(a => ({ at: a.at, title: a.title })),
                             notices: noticePayload() });
@@ -1352,25 +1380,28 @@ window.aaAlarmResult = function (r) {
     alarmTestPending = false;
     el.classList.remove('err');
     el.innerHTML = `<b>${fmtTw(Date.now() + 60e3)}</b> 會響一次測試鬧鐘，可以先鎖螢幕、開靜音試試`;
+    setSum('alarm-sum', `測試鬧鐘 ${fmtTw(Date.now() + 60e3)} 響`, 'on');
     return;
   }
   alarmTestPending = false;
   el.classList.remove('err');
   const on = lsGet(ALARM_ON_KEY, '0') === '1';
-  if (r.state === 'unsupported') { el.classList.add('err'); el.textContent = '需要 iOS 26 以上才能設系統鬧鐘'; return; }
+  if (r.state === 'unsupported') { el.classList.add('err'); el.textContent = '需要 iOS 26 以上才能設系統鬧鐘'; setSum('alarm-sum', '需要 iOS 26 以上', 'err'); return; }
   if (r.state === 'denied') {
     el.classList.add('err');
     el.innerHTML = '鬧鐘權限被關掉了：到 <b>設定 → AA STAFF → 鬧鐘</b> 打開';
+    setSum('alarm-sum', '鬧鐘權限被關掉了，點「詳細」看怎麼開', 'err');
     return;
   }
-  if (!on) { el.textContent = '已關閉，App 設的鬧鐘都清掉了'; return; }
+  if (!on) { el.textContent = '已關閉，App 設的鬧鐘都清掉了'; setSum('alarm-sum', '關閉'); return; }
   const n = r.count || 0;
-  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要上班的日子`; return; }
+  if (!n) { el.textContent = `未來 ${ALARM_DAYS} 天沒有要上班的日子`; setSum('alarm-sum', `${ALARM_DAYS} 天內沒有班`); return; }
   const first = alarmPlan[0], last = alarmPlan[n - 1];
   const shifts = new Set(alarmPlan.slice(0, n).map(a => a.shift.key)).size;
   let html = `已設 <b>${shifts}</b> 個班、共 ${n} 個鬧鐘<br>下一班：<b>${first.shift.md}（${first.shift.dow}）${first.shift.hhmm} ${first.shift.code}</b>，${fmtTw(first.at)} 開始響`;
   if (n < alarmPlan.length) html += `<br>系統上限只排到 ${last.shift.md}，之後打開 App 會自動補上`;
-  if (r.error && n === 0) { el.classList.add('err'); html = '設定失敗：' + r.error; }
+  setSum('alarm-sum', `下一班 ${first.shift.md}（${first.shift.dow}）${fmtTw(first.at)} 起響`, 'on');
+  if (r.error && n === 0) { el.classList.add('err'); html = '設定失敗：' + r.error; setSum('alarm-sum', '設定失敗，點「詳細」看原因', 'err'); }
   el.innerHTML = html;
 };
 
