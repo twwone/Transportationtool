@@ -1334,11 +1334,14 @@ function alarmSync(force) {
   alarmPlan = on ? alarmItems() : [];
   document.getElementById('alarm-status').textContent = on ? '設定中…' : '';
   if (on) setSum('alarm-sum', '設定中…');
-  alarmBridge.postMessage({ action: on ? 'sync' : 'clear',
-                            alarms: alarmPlan.map(a => ({ at: a.at, title: a.title })),
+  // 測試鬧鐘還沒響之前，之後的重排也要帶著它，不然解鎖回 App 一同步就被清掉
+  const extra = alarmTestAt > Date.now() ? [{ at: alarmTestAt, title: '測試鬧鐘・AA STAFF' }] : [];
+  alarmBridge.postMessage({ action: (on || extra.length) ? 'sync' : 'clear',
+                            alarms: extra.concat(alarmPlan.map(a => ({ at: a.at, title: a.title }))),
                             notices: noticePayload() });
   alarmWokeBtn();
 }
+let alarmTestAt = 0;
 function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(true), 400); }
 
 /* 把 App 從系統查回來的鬧鐘時間依日期分組列出，並對上是哪一班 */
@@ -1375,7 +1378,8 @@ window.aaAlarmResult = function (r) {
   const el = document.getElementById('alarm-status');
   if (r.noticeState !== undefined) renderNotice(r);
   if (Array.isArray(r.dates)) renderSysAlarms(r.dates);
-  if (alarmStatusPending) { alarmStatusPending = false; return; }
+  // 新版 App 會回傳 action；舊版沒有，靠旗標判斷
+  if (r.action === 'status' || (r.action === undefined && alarmStatusPending)) { alarmStatusPending = false; return; }
   if (alarmTestPending && r.state === 'authorized') {
     alarmTestPending = false;
     el.classList.remove('err');
@@ -1423,13 +1427,9 @@ function alarmWoke() {
 /* 測試：班表鬧鐘照設，另外多一個 1 分鐘後的 */
 function alarmTest() {
   if (!alarmBridge) return;
-  const on = lsGet(ALARM_ON_KEY, '0') === '1';
-  alarmPlan = on ? alarmItems() : [];
-  const test = { at: Date.now() + 60e3, title: '測試鬧鐘・AA STAFF' };
-  alarmLastSync = Date.now();
-  alarmBridge.postMessage({ action: 'sync', alarms: [test, ...alarmPlan.map(a => ({ at: a.at, title: a.title }))],
-                            notices: noticePayload() });
+  alarmTestAt = Date.now() + 60e3;
   alarmTestPending = true;
+  alarmSync(true);
 }
 let alarmTestPending = false;
 
