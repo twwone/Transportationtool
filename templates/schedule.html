@@ -561,6 +561,23 @@ main {
   font-size: 0.9rem; font-weight: 700; cursor: pointer;
 }
 .alarm-woke:active { opacity: .6; }
+.alarm-list { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.alarm-list summary {
+  font-size: 0.82rem; font-weight: 700; color: var(--accent); cursor: pointer; list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.alarm-list summary::-webkit-details-marker { display: none; }
+.alarm-list summary::before { content: '› '; display: inline-block; transition: transform .2s; }
+.alarm-list[open] summary::before { transform: rotate(90deg); }
+.alarm-day { margin-top: 8px; }
+.alarm-day-hd { font-size: 0.8rem; font-weight: 700; color: var(--text); }
+.alarm-day-hd span { color: var(--sub); font-weight: 600; }
+.alarm-times { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.alarm-times i {
+  font-style: normal; font-size: 0.74rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 2px 6px; border-radius: 6px; background: var(--acc2); color: var(--accent);
+}
+.alarm-sys-empty { font-size: 0.8rem; color: var(--sub); margin-top: 6px; }
 .alarm-test {
   margin-top: 8px; width: 100%; padding: 8px; border: 0; background: transparent;
   color: var(--sub); font-size: 0.8rem; font-weight: 600; text-decoration: underline; cursor: pointer;
@@ -611,6 +628,10 @@ main {
     </div>
     <div class="alarm-status" id="alarm-status"></div>
     <button type="button" class="alarm-woke" id="alarm-woke" hidden onclick="alarmWoke()">我醒了，取消這班剩下的鬧鐘</button>
+    <details class="alarm-list" id="alarm-list" hidden>
+      <summary>iPhone 裡實際設定的鬧鐘（<span id="alarm-sys-n">0</span> 個）</summary>
+      <div id="alarm-sys"></div>
+    </details>
     <button type="button" class="alarm-test" id="alarm-test" onclick="alarmTest()">測試：1 分鐘後響一次</button>
   </div>
   <div class="cal-dow-row">
@@ -1248,8 +1269,40 @@ function alarmSync(force) {
 }
 function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(true), 400); }
 
+/* 把 App 從系統查回來的鬧鐘時間依日期分組列出，並對上是哪一班 */
+function renderSysAlarms(dates) {
+  const box = document.getElementById('alarm-sys');
+  document.getElementById('alarm-list').hidden = false;
+  document.getElementById('alarm-sys-n').textContent = dates.length;
+  if (!dates.length) { box.innerHTML = '<div class="alarm-sys-empty">目前沒有任何鬧鐘</div>'; return; }
+  const shifts = upcomingShifts();
+  const groups = new Map();
+  for (const ms of dates) {
+    const sh = shifts.find(s => ms >= s.start - ALARM_FROM * 60e3 && ms <= s.start);
+    const d = new Date(ms + 8 * 3600e3);
+    const gk = sh ? sh.key : `x-${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+    if (!groups.has(gk)) {
+      const hd = sh ? `${sh.md}（${sh.dow}）<span>${sh.hhmm} 上班 ${sh.code}</span>`
+                    : `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${'日一二三四五六'[d.getUTCDay()]}）<span>其他（測試）</span>`;
+      groups.set(gk, { hd, times: [] });
+    }
+    groups.get(gk).times.push(fmtTw(ms));
+  }
+  box.innerHTML = [...groups.values()].map(g =>
+    `<div class="alarm-day"><div class="alarm-day-hd">${g.hd} · ${g.times.length} 個</div>` +
+    `<div class="alarm-times">${g.times.map(t => `<i>${t}</i>`).join('')}</div></div>`).join('');
+}
+let alarmStatusPending = false;
+function alarmQuery() {
+  if (!alarmBridge) return;
+  alarmStatusPending = true;
+  alarmBridge.postMessage({ action: 'status' });
+}
+
 window.aaAlarmResult = function (r) {
   const el = document.getElementById('alarm-status');
+  if (Array.isArray(r.dates)) renderSysAlarms(r.dates);
+  if (alarmStatusPending) { alarmStatusPending = false; return; }
   if (alarmTestPending && r.state === 'authorized') {
     alarmTestPending = false;
     el.classList.remove('err');
@@ -1310,6 +1363,7 @@ if (alarmBridge) {
   document.getElementById('alarm-on').checked = lsGet(ALARM_ON_KEY, '0') === '1';
   document.addEventListener('visibilitychange', () => { if (!document.hidden) alarmSync(false); });
   setInterval(alarmWokeBtn, 60e3);
+  document.getElementById('alarm-list').addEventListener('toggle', e => { if (e.target.open) alarmQuery(); });
 }
 
 (async function initSync() {
