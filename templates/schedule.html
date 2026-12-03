@@ -631,7 +631,7 @@ main {
     <div class="alarm-row alarm-sub">
       <div>
         <div class="alarm-title">前一晚提醒</div>
-        <div class="alarm-rule">每班前一天 21:00 通知明天幾點上班</div>
+        <div class="alarm-rule">每班前一天 23:00 通知明天幾點上班</div>
       </div>
       <label class="alarm-switch"><input type="checkbox" id="notice-on" onchange="noticeToggle(this.checked)"><span></span></label>
     </div>
@@ -1217,7 +1217,7 @@ document.getElementById('del-input').addEventListener('keydown', e => {
  * 時間一律以台灣時間（+08:00）計算。 */
 const ALARM_FROM = 80, ALARM_TO = 50, ALARM_STEP = 5, ALARM_DAYS = 14;
 const ALARM_ON_KEY = 'sched_alarm_on', ALARM_WOKE_KEY = 'sched_alarm_woke';
-const NOTICE_ON_KEY = 'sched_notice_on', NOTICE_HOUR = 21;
+const NOTICE_ON_KEY = 'sched_notice_on', NOTICE_HOUR = 23;
 const alarmBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aaAlarm;
 let alarmPlan = [], alarmLastSync = 0, alarmTimer = null;
 
@@ -1266,7 +1266,7 @@ function fmtTw(ms) {
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
 
-/* 前一晚提醒：每班前一天 21:00（台灣時間）一則本機通知；關掉時送空陣列＝清掉 */
+/* 前一晚提醒：每班前一天 23:00（台灣時間）一則本機通知；關掉時送空陣列＝清掉 */
 function noticeItems() {
   if (lsGet(NOTICE_ON_KEY, '0') !== '1') return [];
   const alarmOn = lsGet(ALARM_ON_KEY, '0') === '1', now = Date.now();
