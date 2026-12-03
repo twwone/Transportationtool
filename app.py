@@ -4946,6 +4946,9 @@ def _push_departures(flights: list, prev: dict, today: str) -> dict:
         leg = min(legs, key=lambda l: abs(l["sta"] - target), default=None)
         if not leg or abs(leg["sta"] - target) > 6 * 3600 or not leg.get("atd"):
             continue
+        if now - leg["atd"] > 30 * 60 and nid in prev:   # 起飛很久之後才釘選的，不補推
+            out[nid] = None
+            continue
         eta = leg.get("eta") or leg.get("sta")
         out[nid] = (f"{no} 已起飛",
                     f"{leg.get('origin') or '?'} → TPE・ATD {_push_hm(leg['atd'])}・ETA {_push_hm(eta)}")
@@ -4980,9 +4983,14 @@ def push_check():
                 if d is not None:
                     digests[nid] = d
 
-    departed = _push_departures(flights, prev, today)
+    # 只推「亞洲航空航班資訊」頁釘選的航班（釘選每天一份，存 KV asiaair:pins:asiaair_default_v1）；
+    # 狀態仍記錄全部航班，之後才釘選的航班不會把之前的變動一次補推
+    pin_data = _kv_get("asiaair:pins:asiaair_default_v1")
+    pins = set(pin_data.get("flights", [])) if isinstance(pin_data, dict) and pin_data.get("date") == today else set()
+    pinned = [f for f in flights if f.get("flight") in pins]
+    departed = _push_departures(pinned, prev, today)
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
-    msgs = [] if first_run else _push_diff(flights, prev, digests) + list(departed.values())
+    msgs = [] if first_run else _push_diff(pinned, prev, digests) + [m for m in departed.values() if m]
     sent = 0
     if not dry:
         for title, body in msgs:
@@ -5002,6 +5010,7 @@ def push_check():
     if not dry:
         _push_state_save({"date": today, "flights": new_flights})
     return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
+                    "pinned": sorted(pins),
                     "digests": len(digests), "messages": [{"title": t, "body": b} for t, b in msgs],
                     "sent": sent, "dry": dry})
 
