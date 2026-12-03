@@ -4882,7 +4882,9 @@ def _push_bark(title: str, body: str) -> bool:
                            json={"title": title, "body": body, "group": "AA STAFF",
                                  "level": "timeSensitive", "sound": "minuet",
                                  # 通知左邊的大圖換成 AA STAFF 圖示（iOS 15 以上；右下角仍有小 Bark 標誌）
-                                 "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png"},
+                                 "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png",
+                                 # 點通知直接開 AA STAFF 的航班資訊頁（App 登記了 aastaff:// 網址）
+                                 "url": "aastaff://open?path=/asia-airlines"},
                            timeout=8)
         return r.status_code == 200
     except Exception as e:
