@@ -39,6 +39,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--text);
+  /* 字重只用三層：800 標題／班號、700 數值／按鈕／標籤、500 其他文字（沒指定的也一律 500） */
+  font-weight: 500;
   min-height: 100vh;
   padding-bottom: 48px;
   animation: pageIn 0.4s cubic-bezier(0.22,1,0.36,1) both;
@@ -59,7 +61,7 @@ body {
 .topbar-title { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; flex: 1; }
 .refresh-btn {
   background: var(--accent-soft); border: none; color: var(--accent);
-  font-size: 0.82rem; font-weight: 600; cursor: pointer; padding: 7px 13px;
+  font-size: 0.82rem; font-weight: 700; cursor: pointer; padding: 7px 13px;
   border-radius: 20px; transition: background 0.15s, transform 0.18s cubic-bezier(0.22,1,0.36,1);
   -webkit-tap-highlight-color: transparent; white-space: nowrap;
 }
@@ -70,12 +72,12 @@ body {
 
 .day-nav { display:flex; align-items:center; justify-content:space-between; padding:2px 12px 6px; gap:6px; }
 .day-btn {
-  background:none; border:none; color:var(--accent); font-size:0.75rem; font-weight:600;
+  background:none; border:none; color:var(--accent); font-size:0.75rem; font-weight:700;
   padding:5px 8px; border-radius:10px; cursor:pointer; -webkit-tap-highlight-color:transparent;
   transition:opacity 0.15s, transform 0.15s;
 }
 .day-btn:active { transform:scale(0.93); opacity:0.6; }
-.day-label { font-size:0.72rem; color:var(--sub); font-weight:600; }
+.day-label { font-size:0.72rem; color:var(--sub); font-weight:500; }
 
 .list { padding: 8px 12px 0; }
 .card-anim { animation: cardIn 0.42s cubic-bezier(0.22,1,0.36,1) both; }
@@ -124,7 +126,7 @@ body {
 
 .route-row {
   display:flex; align-items:center; gap:6px; margin-bottom:11px;
-  font-size:0.78rem; font-weight:600; color:var(--sub); flex-wrap:wrap;
+  font-size:0.78rem; font-weight:500; color:var(--sub); flex-wrap:wrap;
 }
 .route-row i { font-size:0.7rem; color:var(--accent); }
 
@@ -137,7 +139,7 @@ body {
 .badge-land.landed { background:var(--surface-soft); color:var(--sub); }
 .badge-land i { font-size:0.68rem; margin-right:2px; }
 .time-block { flex:1; background:var(--surface-soft); border-radius:12px; padding:8px 10px; text-align:center; }
-.time-label { font-size:0.62rem; color:var(--sub); font-weight:600; letter-spacing:0.4px; margin-bottom:2px; }
+.time-label { font-size:0.62rem; color:var(--sub); font-weight:500; letter-spacing:0.4px; margin-bottom:2px; }
 .time-val { font-size:0.95rem; font-weight:700; }
 
 .meta-grid { display:flex; flex-wrap:wrap; gap:6px; font-size:0.72rem; color:var(--sub); }
@@ -146,7 +148,7 @@ body {
 
 .detail-link {
   margin-top:10px; display:flex; align-items:center; gap:4px;
-  font-size:0.75rem; font-weight:600; color:var(--accent);
+  font-size:0.75rem; font-weight:700; color:var(--accent);
   background:none; border:none; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent;
 }
 
@@ -176,17 +178,17 @@ body {
 .prop-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 0; border-bottom:1px solid var(--divider); }
 .prop-row:last-child { border-bottom:none; }
 .prop-row.is-rmk { flex-direction:column; align-items:flex-start; gap:3px; }
-.prop-label { display:flex; align-items:center; gap:7px; font-size:0.76rem; color:var(--sub); font-weight:600; flex-shrink:0; }
+.prop-label { display:flex; align-items:center; gap:7px; font-size:0.76rem; color:var(--sub); font-weight:500; flex-shrink:0; }
 .prop-label i { width:14px; text-align:center; }
 .prop-val { font-size:0.85rem; font-weight:700; color:var(--text); text-align:right; }
-.prop-row.is-rmk .prop-val { text-align:left; font-weight:600; white-space:pre-wrap; }
+.prop-row.is-rmk .prop-val { text-align:left; font-weight:500; white-space:pre-wrap; }
 .prop-val.is-empty { color:var(--sub); font-weight:500; }
 .prop-row.is-active .prop-label,
 .prop-row.is-active .prop-val { color:var(--accent); }
 .detail-img { width:100%; border-radius:14px; display:block; background:var(--surface-soft); cursor:zoom-in; }
 .detail-file {
   display:flex; align-items:center; gap:8px; padding:12px; border-radius:14px;
-  background:var(--surface-soft); color:var(--text); text-decoration:none; font-size:0.85rem; font-weight:600;
+  background:var(--surface-soft); color:var(--text); text-decoration:none; font-size:0.85rem; font-weight:700;
 }
 .detail-text { font-size:0.85rem; line-height:1.6; padding:10px 12px; background:var(--surface-soft); border-radius:12px; color:var(--text); }
 .detail-loading, .detail-empty { text-align:center; color:var(--sub); font-size:0.8rem; padding:30px 0; }
@@ -211,7 +213,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 .ai-summary-chevron.rotated { transform:rotate(180deg); }
 .ai-summary-content { margin-top:10px; }
 .ai-summary-alert {
-  display:flex; align-items:flex-start; gap:6px; font-size:0.82rem; font-weight:600; line-height:1.6;
+  display:flex; align-items:flex-start; gap:6px; font-size:0.82rem; font-weight:500; line-height:1.6;
   color:#c2410c; background:rgba(249,115,22,0.14); border-radius:10px; padding:8px 10px; margin-bottom:8px;
 }
 .ai-summary-alert i { margin-top:2px; flex-shrink:0; }
@@ -220,7 +222,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
   color:var(--accent); margin-bottom:4px;
 }
 .ai-summary-positions {
-  margin:0 0 8px; padding-left:18px; font-size:0.82rem; font-weight:600; line-height:1.7; color:var(--text);
+  margin:0 0 8px; padding-left:18px; font-size:0.82rem; font-weight:500; line-height:1.7; color:var(--text);
 }
 .ai-summary-positions li { margin-bottom:2px; }
 .ai-summary-points { margin:0; padding-left:18px; font-size:0.82rem; line-height:1.7; color:var(--text); }
@@ -281,7 +283,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
   border-radius:50%; background:#34c759; border:1.5px solid var(--bg);
 }
 
-.announce-breadcrumb { display:flex; align-items:center; gap:8px; font-size:0.78rem; color:var(--sub); font-weight:600; margin-bottom:12px; }
+.announce-breadcrumb { display:flex; align-items:center; gap:8px; font-size:0.78rem; color:var(--sub); font-weight:500; margin-bottom:12px; }
 .announce-back {
   background:none; border:none; color:var(--accent); font-size:0.8rem; font-weight:700; padding:0;
   cursor:pointer; display:flex; align-items:center; gap:1px; -webkit-tap-highlight-color:transparent;
@@ -319,7 +321,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
   flex-shrink:0; -webkit-tap-highlight-color:transparent;
 }
 .miniplayer-info { flex:1; min-width:0; }
-.miniplayer-label { font-size:0.65rem; color:var(--sub); font-weight:700; letter-spacing:0.3px; }
+.miniplayer-label { font-size:0.65rem; color:var(--sub); font-weight:500; letter-spacing:0.3px; }
 .miniplayer-title { font-size:0.85rem; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .miniplayer-close {
   background:none; border:none; color:var(--sub); font-size:1rem; padding:6px; cursor:pointer;
@@ -345,7 +347,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 }
 .miniplayer-seek:active::-webkit-slider-thumb { transform:scale(1.2); }
 .miniplayer-seek:active::-moz-range-thumb { transform:scale(1.2); }
-.miniplayer-times { display:flex; justify-content:space-between; font-size:0.62rem; color:var(--sub); font-weight:600; margin-top:-3px; }
+.miniplayer-times { display:flex; justify-content:space-between; font-size:0.62rem; color:var(--sub); font-weight:500; margin-top:-3px; }
 
 /* ── AirAsia 白底紅字風格（對齊 AirAsiaOps App 首頁）：只覆寫外觀，刪掉這段即還原 ── */
 @media (prefers-color-scheme: light) {
@@ -377,7 +379,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 }
 .card-pinned { border-color: var(--accent); box-shadow: inset 4px 0 0 0 var(--accent), 0 2px 12px rgba(227,27,35,0.10); }
 .badge-airline { background: var(--accent); color: #fff; border-radius: 8px; }
-.hero-flt { font-size: 1.4rem; font-weight: 900; letter-spacing: -0.02em; }
+.hero-flt { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
 .time-block { border-radius: 12px; }
 .time-label { color: var(--accent); opacity: 0.75; letter-spacing: 1.5px; }
 
