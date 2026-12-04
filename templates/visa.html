@@ -102,7 +102,7 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
   <div class="result" id="result"></div>
 </main>
 <script>
-/* 簽證查詢：資料來自 TravelDoc（後端 /api/visa/check，快取 12 小時），頁面自己畫 */
+/* 簽證查詢：每次都即時查 TravelDoc（後端 /api/visa/check 只轉送、不存），頁面自己畫 */
 const QUICK = [['TWN','Taiwan'],['THA','Thailand'],['MYS','Malaysia'],['PHL','Philippines'],['CHN','China'],
                ['HKG','Hong Kong'],['VNM','Vietnam'],['IDN','Indonesia'],['IND','India'],['USA','USA'],['JPN','Japan'],['KOR','Korea']];
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -157,7 +157,7 @@ function plus6m() {   // 台灣時間今天 + 6 個月（月底落在該月最�
   return `${String(t.getUTCDate()).padStart(2, '0')} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
 }
 
-async function check(fresh) {
+async function check() {
   if (!nat || !dest) {
     $('result').replaceChildren(el('div', 'msg', 'Pick a passport and a destination.'));
     return;
@@ -167,7 +167,7 @@ async function check(fresh) {
   $('result').replaceChildren(box);
   let r;
   try {
-    const res = await fetch(`/api/visa/check?nat=${nat}&to=${dest}${fresh ? '&fresh=1' : ''}`);
+    const res = await fetch(`/api/visa/check?nat=${nat}&to=${dest}`);
     r = await res.json();
     if (!res.ok) throw new Error(r.error || 'Failed');
   } catch (e) {
@@ -201,11 +201,11 @@ function render(r) {
     s.items.forEach(it => { const w = el('div', 'item'); w.append(el('h3', null, it.title.toUpperCase()), el('p', null, it.text)); d.append(w); });
     out.push(d);
   });
-  const t = new Date((r.cached_at || Date.now() / 1000) * 1000 + 8 * 3600e3);
+  const t = new Date((r.checked_at || Date.now() / 1000) * 1000 + 8 * 3600e3);
   const when = `${String(t.getUTCMonth() + 1).padStart(2, '0')}/${String(t.getUTCDate()).padStart(2, '0')} ${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
   const f = el('div', 'foot');
-  f.append(`Source: TravelDoc · checked ${when}${r.stale ? ' (offline copy)' : ''} · `);
-  const again = el('button', null, 'Refresh'); again.onclick = () => check(true); f.append(again);
+  f.append(`Live from TravelDoc · ${when} · `);
+  const again = el('button', null, 'Refresh'); again.onclick = () => check(); f.append(again);
   f.append(document.createElement('br'), 'Timatic / check-in system prevails.');
   out.push(f);
   $('result').replaceChildren(...out);

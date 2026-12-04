@@ -5069,13 +5069,12 @@ def push_test():
 
 # ── 簽證查詢（資料來自 TravelDoc 公開網站，自己的頁面 /visa 顯示）──────────────────
 # TravelDoc 沒有公開 API：先 GET 首頁拿表單驗證碼，再 POST 表單，結果是 HTML，解析手機版區塊。
-# 使用者個人低頻查詢（一天不到 10 次），結果快取 12 小時，同一組國籍／目的地不重複打。
+# 使用者個人低頻查詢（一天不到 10 次）；每次都即時查，伺服器只轉送、不存結果。
 from html.parser import HTMLParser
 
 _TD_BASE = "https://www.traveldoc.aero"
 _TD_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 "
           "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1")
-_TD_CACHE_SEC = 12 * 3600
 _VISA_DESTS = {"BKK": "Bangkok (BKK)", "DMK": "Bangkok (DMK)", "KUL": "Kuala Lumpur (KUL)", "MNL": "Manila (MNL)"}
 
 
@@ -5202,27 +5201,21 @@ def visa_nationalities_api():
 
 @app.route("/api/visa/check")
 def visa_check_api():
+    """每次查詢都即時轉給 TravelDoc（瀏覽器不能直接查：對方沒開 CORS，還要先拿表單驗證碼），
+    伺服器只當中繼、不存任何結果"""
     nat = request.args.get("nat", "").strip().upper()
     dest = request.args.get("to", "").strip().upper()
     if not _re.fullmatch(r"[A-Z]{3}", nat) or dest not in _VISA_DESTS:
         return jsonify({"error": "國籍或目的地不正確"}), 400
-    key = f"visa:td:{nat}:{dest}"
-    cached = _kv_get(key)
-    if isinstance(cached, dict) and time.time() - cached.get("at", 0) < _TD_CACHE_SEC and \
-            request.args.get("fresh") != "1":
-        return jsonify({**cached["data"], "cached_at": cached["at"]})
     try:
         data = _td_check(nat, dest)
     except Exception as e:
         app.logger.error(f"visa_check: {e}")
         data = None
     if not data:
-        if isinstance(cached, dict):   # 對方暫時連不上就給舊的，標示查詢時間
-            return jsonify({**cached["data"], "cached_at": cached["at"], "stale": True})
         return jsonify({"error": "TravelDoc 暫時查不到，請稍後再試"}), 502
-    now = time.time()
-    _kv_set(key, {"at": now, "data": data})
-    return jsonify({**data, "cached_at": now})
+    return jsonify({**data, "checked_at": time.time()})
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5566))
