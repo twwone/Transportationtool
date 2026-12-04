@@ -1228,6 +1228,17 @@ bcAudio.addEventListener('timeupdate', () => {
       document.querySelector(`[data-land-for="${CSS.escape(f.flight)}"]`)?.closest('.card, .flight-card')?.scrollIntoView({ block: 'center' });
       openDetail(f.flight, f.notion_id);
     }
+  } else if (_isToday) {
+    // 一打開就捲到第一個「進行中」的航班（排在標題列下方），前面已完成的不用自己滑過去
+    const card = document.querySelector('#list .badge-status.st-doing')?.closest('.card');
+    if (card) {
+      const head = document.querySelector('header, .topbar, .app-header');
+      // 用 offsetTop 算（卡片進場動畫的 transform 會讓 getBoundingClientRect 量歪）
+      let y = 0;
+      for (let el = card; el; el = el.offsetParent) y += el.offsetTop;
+      const top = y - (head ? head.offsetHeight : 0) - 10;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
   }
 
   const syncEl = document.getElementById('syncNote');
