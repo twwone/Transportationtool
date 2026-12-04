@@ -34,15 +34,9 @@ nav a:active { transform: scale(0.96); opacity: 0.85; transition-duration: .06s;
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes logoIn { from { opacity: 0; transform: translate(-18px, 10px) rotate(-6deg) scale(.9); } }
 html.vt-run .rise { animation: none; }
-/* 護照效期：今天出發，護照到期日最晚要到哪天（6 個月規則） */
-.pp { width: 100%; margin-top: 28px; border: 1px solid #f1d4d5; border-radius: 16px; padding: 12px 14px; }
-.pp-head { display: flex; justify-content: space-between; align-items: baseline; color: var(--red); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
-.pp-head span:last-child { color: #8e8e93; letter-spacing: 0.5px; font-weight: 500; }
-.pp-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 9px; gap: 10px; }
-.pp-row b { font-size: 13px; font-weight: 700; color: #1c1c1e; white-space: nowrap; }
-.pp-row span { font-size: 15px; font-weight: 700; color: var(--red); text-align: right; font-variant-numeric: tabular-nums; }
-.pp-row small { display: block; font-size: 11px; font-weight: 500; color: #8e8e93; margin-top: 2px; }
-.pp-note { margin-top: 9px; font-size: 10.5px; font-weight: 500; color: #8e8e93; line-height: 1.5; }
+/* 護照 6 個月效期：今天入境，護照到期日要在這天（含）之後 */
+.pp { margin-top: 26px; display: flex; align-items: baseline; gap: 10px; font-size: 13px; font-weight: 600; color: #8e8e93; letter-spacing: 0.3px; }
+.pp b { color: var(--red); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-height: 700px) { nav { margin-top: 28px; gap: 10px; } nav a { height: 50px; } .pp { margin-top: 18px; } }
 </style>
 <link rel="stylesheet" href="/static/airasia-motion.css?v={{ asset_ver('airasia-motion.css') }}">
@@ -59,36 +53,20 @@ html.vt-run .rise { animation: none; }
     <a class="rise d5" href="/flight-schedule">Flight Schedule</a>
     <a class="rise d6" href="/schedule">Schedule</a>
   </nav>
-  <section class="pp rise d6" id="pp" aria-label="Passport validity">
-    <div class="pp-head"><span>PASSPORT · 6 MONTHS</span><span id="pp-today"></span></div>
-    <div class="pp-row"><b>TH · MY</b><span id="pp-thmy"></span></div>
-    <div class="pp-row"><b>PH</b><span>Return date + 6M<small id="pp-ph"></small></span></div>
-    <div class="pp-note">Expiry must be on or after this date (from arrival today). Timatic prevails.</div>
-  </section>
+  <div class="pp rise d6">Passport 6M validity <b id="pp-date"></b></div>
 </main>
 <script>
-/* 護照 6 個月規則（2026-12 查證）：
-   泰國、馬來西亞：入境日起算 6 個月以上 → 到期日 ≥ 今天 + 6 個月
-   菲律賓：停留期滿後還要 6 個月 → 回程日 + 6 個月；台灣護照免簽最多 14 天（至 2027-06-30）
-   日期用台灣時間；加月份遇到月底（例如 8/31 + 6 個月）落在該月最後一天 */
+/* 護照 6 個月效期：台灣時間今天 + 6 個月（月底落在該月最後一天，8/31 → 2/28）；切回 App 時重算 */
 (function () {
   const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  const fmt = d => `${String(d.getUTCDate()).padStart(2,'0')} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  const addMonths = (d, n) => {
-    const y = d.getUTCFullYear(), m = d.getUTCMonth() + n, day = d.getUTCDate();
-    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(y, m, Math.min(day, last)));
-  };
-  const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
   function render() {
     const tw = new Date(Date.now() + 8 * 3600e3);
-    const today = new Date(Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate()));
-    document.getElementById('pp-today').textContent = 'TODAY ' + fmt(today).slice(0, 6);
-    document.getElementById('pp-thmy').textContent = fmt(addMonths(today, 6));
-    document.getElementById('pp-ph').textContent = 'TW passport, 14D max: ' + fmt(addMonths(addDays(today, 14), 6));
+    const y = tw.getUTCFullYear(), m = tw.getUTCMonth() + 6, d = tw.getUTCDate();
+    const t = new Date(Date.UTC(y, m, Math.min(d, new Date(Date.UTC(y, m + 1, 0)).getUTCDate())));
+    document.getElementById('pp-date').textContent =
+      `${String(t.getUTCDate()).padStart(2, '0')} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`;
   }
   render();
-  // App 會預載首頁、長時間不重新整理，切回來時重算（跨日）
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 })();
 </script>
