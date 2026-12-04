@@ -34,7 +34,7 @@
 
 iOS App「AA STAFF」（repo [AirAsiaOps](https://github.com/twwone/AirAsiaOps)）是原生外殼，畫面全部從這個站載入，**改這裡的頁面 push 後 App 就更新，不用重裝**。
 
-- **首頁（/airasia-app，`templates/airasia-app.html`）**：白底置中、尾翼 Logo（`static/airasia-tail-hd.png`）＋AirAsia / GROUND OPS，四顆紅底按鈕由上到下：Flight Info（/asia-airlines）、Weight & Balance（/loadsheet）、Flight Schedule（/flight-schedule）、Schedule（/schedule，班表固定放最下面）。開啟時 Logo、標題、按鈕依序浮現。按鈕下方一行灰字「Passport 6M validity」加紅色日期（台灣時間今天 + 6 個月，例 05 JUN 2027；月底落在該月最後一天，8/31 → 2/28；切回 App 時重算）。App 會預載首頁上所有站內連結，**新增按鈕不用改 App**。
+- **首頁（/airasia-app，`templates/airasia-app.html`）**：白底置中、尾翼 Logo（`static/airasia-tail-hd.png`）＋AirAsia / GROUND OPS，四顆紅底按鈕由上到下：Flight Info（/asia-airlines）、Weight & Balance（/loadsheet）、Flight Schedule（/flight-schedule）、Schedule（/schedule，班表固定放最下面）。開啟時 Logo、標題、按鈕依序浮現。按鈕下方一行灰字「Passport 6M validity」加紅色日期（台灣時間今天 + 6 個月，例 05 JUN 2027；月底落在該月最後一天，8/31 → 2/28；切回 App 時重算），整行點下去開 TravelDoc（https://www.traveldoc.aero/ 查入境規定；對方 X-Frame-Options: SAMEORIGIN 不能 iframe 嵌入，App 裡用內建瀏覽器開）。App 會預載首頁上所有站內連結，**新增按鈕不用改 App**。
 - **亞航班表（/flight-schedule，`templates/airasia-flight-schedule.html`）**：App 專用頁。資料取自 W26 Flight Information（20OCT'26 版）的 AirAsia 系列（AK／FD／Z2），寫在模板的 `FLIGHTS`，每列為 STA、STD、OPEN、CLOSE、星期（1=Mon…7=Sun）、適用日期（單日或區間）、原表黃底=1。
   - 以「某一天」呈現：預設台灣時間今天，可前後切換或點日期選；列出當天實際有飛的班次，依 STA 排序
   - 每班卡片：進出航班號、FROM／TO（機場代碼＋中英文地名）、STA／STD（隔天起飛標 +1）、CHECK-IN 開關櫃時間（前一天開櫃標 -1）
