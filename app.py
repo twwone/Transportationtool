@@ -4932,12 +4932,12 @@ def _push_hm(ts) -> str:
 
 def _push_departures(flights: list, prev: dict, today: str) -> tuple:
     """進港航班有沒有從出發地起飛、是不是剩 30 分鐘落地（FR24）。
-    回傳 ({notion_id: (標題, 內容) 或 None}, 同格式的 30 分鐘落地)；None = 只記錄不推。
-    只查起飛和 30 分鐘都還沒記錄、且 STA 在前 10 小時到後 2 小時之間的航班，省 FR24 請求。"""
+    回傳 ({notion_id: (標題, 內容) 或 None}, {notion_id: ((標題, 內容) 或 None, 已推過的門檻)})；None = 只記錄不推。
+    只查起飛和落地門檻都還沒記錄完、且 STA 在前 10 小時到後 2 小時之間的航班，省 FR24 請求。"""
     now, todo = time.time(), []
     for f in flights:
         nid = f["notion_id"]
-        if prev.get(nid, {}).get("departed") and prev.get(nid, {}).get("near"):
+        if prev.get(nid, {}).get("departed") and set(_near_done(prev.get(nid, {}))) >= set(_PUSH_NEAR):
             continue
         target = _ls_sta_ts(today, f.get("sta", ""))
         if target is None or not (target - 10 * 3600 <= now <= target + 2 * 3600):
@@ -4964,17 +4964,32 @@ def _push_departures(flights: list, prev: dict, today: str) -> tuple:
                 eta = leg.get("eta") or leg.get("sta")
                 out[nid] = (f"{no} 已起飛",
                             f"{leg.get('origin') or '?'} → TPE・ATD {_push_hm(leg['atd'])}・ETA {_push_hm(eta)}")
-        # 剩 30 分鐘落地：只用 FR24 真的有的 ETA（不拿表定代替），已落地或過了 ETA 就只記錄不推
-        if not old.get("near"):
+        # 剩 30／20／10 分鐘落地各推一次：只用 FR24 真的有的 ETA（不拿表定代替）
+        # 一次跨過好幾個門檻（例如晚釘選、ETA 突然提早）只推最近的那個；已落地或過了 ETA 就只記錄不推
+        done = _near_done(old)
+        if set(done) < set(_PUSH_NEAR):
             eta = leg.get("eta")
             if leg.get("ata") or (eta and eta <= now):
-                near[nid] = None
-            elif eta and eta - now <= 30 * 60:
-                gate = gate_of.get(nid)
-                near[nid] = (f"{no} {max(1, round((eta - now) / 60))} 分鐘後落地",
-                             "・".join(x for x in (f"ETA {_push_hm(eta)}", gate and f"GATE {gate}",
-                                                   f"{leg.get('origin') or '?'} → TPE") if x))
+                near[nid] = (None, list(_PUSH_NEAR))
+            elif eta:
+                left = (eta - now) / 60
+                hit = [t for t in _PUSH_NEAR if left <= t and t not in done]
+                if hit:
+                    gate = gate_of.get(nid)
+                    near[nid] = ((f"{no} {max(1, round(left))} 分鐘後落地",
+                                  "・".join(x for x in (f"ETA {_push_hm(eta)}", gate and f"GATE {gate}",
+                                                        f"{leg.get('origin') or '?'} → TPE") if x)),
+                                 sorted(set(done) | {t for t in _PUSH_NEAR if left <= t}, reverse=True))
     return out, near
+
+
+_PUSH_NEAR = (30, 20, 10)   # 剩幾分鐘落地要推
+
+
+def _near_done(rec: dict) -> list:
+    """已推過的落地門檻；舊版存的 near=True 代表 30 分鐘推過了"""
+    v = rec.get("near")
+    return [30] if v is True else list(v or [])
 
 
 @app.route("/api/push/check")
@@ -5014,7 +5029,8 @@ def push_check():
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
     fl_of = {f["notion_id"]: f.get("flight", "") for f in pinned}
     msgs = [] if first_run else _push_diff(pinned, prev, digests) + \
-        [(m[0], m[1], fl_of.get(nid, "")) for d in (departed, near) for nid, m in d.items() if m]
+        [(m[0], m[1], fl_of.get(nid, "")) for nid, m in departed.items() if m] + \
+        [(m[0][0], m[0][1], fl_of.get(nid, "")) for nid, m in near.items() if m[0]]
     sent = 0
     if not dry:
         for title, body, fl in msgs:
@@ -5030,8 +5046,9 @@ def push_check():
             rec["digest"] = digest
         if nid in departed or prev.get(nid, {}).get("departed"):
             rec["departed"] = True
-        if nid in near or prev.get(nid, {}).get("near"):
-            rec["near"] = True
+        done = near[nid][1] if nid in near else _near_done(prev.get(nid, {}))
+        if done:
+            rec["near"] = done
         new_flights[nid] = rec
     if not dry:
         _push_state_save({"date": today, "flights": new_flights})
