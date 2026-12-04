@@ -5075,7 +5075,9 @@ from html.parser import HTMLParser
 _TD_BASE = "https://www.traveldoc.aero"
 _TD_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 "
           "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1")
-_VISA_DESTS = {"BKK": "Bangkok (BKK)", "DMK": "Bangkok (DMK)", "KUL": "Kuala Lumpur (KUL)", "MNL": "Manila (MNL)"}
+# 我們在 TPE 有飛的航點（依 Flight Schedule 的航線），簽證頁的快選；其他地方用搜尋
+_VISA_DESTS = {"KUL": "Kuala Lumpur", "BKI": "Kota Kinabalu", "DMK": "Bangkok", "CNX": "Chiang Mai",
+               "MNL": "Manila", "KIX": "Osaka", "FUK": "Fukuoka", "OKA": "Okinawa", "CTS": "Sapporo"}
 
 
 class _TDParser(HTMLParser):
@@ -5153,7 +5155,8 @@ def _td_parse(html: str):
 
 
 def _td_check(nat: str, dest: str):
-    """國籍（ICAO 三碼）從 TPE 飛 dest 的入境規定；失敗回 None"""
+    """國籍（ICAO 三碼）從 TPE 飛 dest 的入境規定；dest 是 TravelDoc 的地點值
+    （機場「4,KIX」、國家「JPN」）；失敗回 None"""
     s = _requests.Session()
     s.headers["User-Agent"] = _TD_UA
     home = s.get(_TD_BASE + "/", timeout=20).text
@@ -5162,7 +5165,7 @@ def _td_check(nat: str, dest: str):
     if not tok or not uf:
         return None
     form = {"DocumentType": "Passport", "Nationality": nat, "TravelingFrom": "TWN",   # 出發地要用國家碼（填機場 4,TPE 會被導到錯誤頁）
-            "TravelingTo": f"4,{dest}", "__RequestVerificationToken": tok[0], "ufprt": uf[-1]}
+            "TravelingTo": dest, "__RequestVerificationToken": tok[0], "ufprt": uf[-1]}
     r = s.post(_TD_BASE + "/", files={k: (None, v) for k, v in form.items()}, timeout=30)
     if r.status_code != 200:
         return None
@@ -5199,13 +5202,39 @@ def visa_nationalities_api():
                     for x in rows if x.get("countryIcao")][:12])
 
 
+@app.route("/api/visa/locations")
+def visa_locations_api():
+    """目的地搜尋：轉 TravelDoc 的 GetLocationsAsync，只留國家（type 3）和機場（type 4）"""
+    q = request.args.get("q", "").strip()[:40]
+    if len(q) < 2:
+        return jsonify([])
+    try:
+        r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetLocationsAsync",
+                          params={"searchText": q, "culture": "en-GB"},
+                          headers={"User-Agent": _TD_UA}, timeout=10)
+        rows = r.json() if r.status_code == 200 else []
+    except Exception:
+        rows = []
+    out = []
+    for x in rows:
+        code, t = x.get("locationCode"), x.get("type")
+        if not code or t not in (3, 4):
+            continue
+        out.append({"value": code if t == 3 else f"4,{code}", "code": code,
+                    "name": x.get("locationDescription") or code,
+                    "country": x.get("countryDescription") if t == 4 else ""})
+    return jsonify(out[:12])
+
+
 @app.route("/api/visa/check")
 def visa_check_api():
     """每次查詢都即時轉給 TravelDoc（瀏覽器不能直接查：對方沒開 CORS，還要先拿表單驗證碼），
     伺服器只當中繼、不存任何結果"""
     nat = request.args.get("nat", "").strip().upper()
     dest = request.args.get("to", "").strip().upper()
-    if not _re.fullmatch(r"[A-Z]{3}", nat) or dest not in _VISA_DESTS:
+    if dest in _VISA_DESTS:
+        dest = f"4,{dest}"
+    if not _re.fullmatch(r"[A-Z]{3}", nat) or not _re.fullmatch(r"(\d,)?[A-Z0-9]{3}", dest):
         return jsonify({"error": "國籍或目的地不正確"}), 400
     try:
         data = _td_check(nat, dest)

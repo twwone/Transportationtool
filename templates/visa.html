@@ -46,8 +46,9 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 .chip { border: 1.5px solid var(--line); background: #fff; color: var(--text); border-radius: 100px;
         padding: 6px 12px; font: inherit; font-size: 0.8rem; font-weight: 700; }
 .chip.on { background: var(--red); border-color: var(--red); color: #fff; }
-.dests { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dests .chip { border-radius: 14px; padding: 12px 10px; font-size: 0.86rem; }
+.chip b { font-weight: 700; margin-right: 2px; }
+.chip.on b { color: #fff; }
+.sugg button span { white-space: nowrap; margin-left: 10px; }
 
 .result { margin-top: 18px; }
 .verdict { border-radius: 18px; padding: 16px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
@@ -95,8 +96,12 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
   <div class="chips" id="quick"></div>
 
   <div class="label">TPE TO</div>
-  <div class="dests" id="dests">
-    {% for code, name in dests.items() %}<button class="chip" data-to="{{ code }}">{{ name }}</button>{% endfor %}
+  <div class="search">
+    <input id="dest" type="text" placeholder="Search country or airport" autocomplete="off" autocapitalize="words">
+    <div class="sugg" id="dsugg" hidden></div>
+  </div>
+  <div class="chips" id="dests">
+    {% for code, name in dests.items() %}<button class="chip" data-to="{{ code }}" data-name="{{ name }}"><b>{{ code }}</b> {{ name }}</button>{% endfor %}
   </div>
 
   <div class="result" id="result"></div>
@@ -107,7 +112,9 @@ const QUICK = [['TWN','Taiwan'],['THA','Thailand'],['MYS','Malaysia'],['PHL','Ph
                ['HKG','Hong Kong'],['VNM','Vietnam'],['IDN','Indonesia'],['IND','India'],['USA','USA'],['JPN','Japan'],['KOR','Korea']];
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-let nat = lsGet('visa_nat', ''), natName = lsGet('visa_nat_name', ''), dest = lsGet('visa_to', ''), seq = 0;
+let nat = lsGet('visa_nat', ''), natName = lsGet('visa_nat_name', ''), seq = 0;
+let dest = lsGet('visa_to', ''), destName = lsGet('visa_to_name', '');
+if (!destName) dest = '';   // 舊版只存機場碼（例如 BKK），沒有名稱的不沿用
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -119,35 +126,48 @@ function renderPicks() {
     b.onclick = () => pickNat(c, n);
     return b;
   }));
+  $('dest').value = destName;
   document.querySelectorAll('#dests .chip').forEach(b => b.classList.toggle('on', b.dataset.to === dest));
+}
+function pickDest(value, name) {
+  dest = value; destName = name; lsSet('visa_to', value); lsSet('visa_to_name', name);
+  $('dsugg').hidden = true; $('dest').blur(); renderPicks(); check();
 }
 function pickNat(code, name) {
   nat = code; natName = name; lsSet('visa_nat', code); lsSet('visa_nat_name', name);
   $('sugg').hidden = true; $('nat').blur(); renderPicks(); check();
 }
-document.querySelectorAll('#dests .chip').forEach(b => b.onclick = () => {
-  dest = b.dataset.to; lsSet('visa_to', dest); renderPicks(); check();
-});
+document.querySelectorAll('#dests .chip').forEach(b => b.onclick = () => pickDest(b.dataset.to, `${b.dataset.to} ${b.dataset.name}`));
 
-let typing;
-$('nat').addEventListener('input', () => {
-  clearTimeout(typing);
-  const q = $('nat').value.trim();
-  if (q.length < 2) { $('sugg').hidden = true; return; }
-  typing = setTimeout(async () => {
-    try {
-      const rows = await (await fetch('/api/visa/nationalities?q=' + encodeURIComponent(q))).json();
-      $('sugg').replaceChildren(...rows.map(r => {
-        const b = el('button', null, r.name); b.append(el('span', null, r.code));
-        b.onclick = () => pickNat(r.code, r.name);
-        return b;
-      }));
-      $('sugg').hidden = !rows.length;
-    } catch { $('sugg').hidden = true; }
-  }, 250);
+/* 搜尋框：打字 250ms 後查 TravelDoc 的清單（國籍、目的地共用） */
+function searchBox(input, list, api, toRow) {
+  let typing;
+  input.addEventListener('input', () => {
+    clearTimeout(typing);
+    const q = input.value.trim();
+    if (q.length < 2) { list.hidden = true; return; }
+    typing = setTimeout(async () => {
+      try {
+        const rows = await (await fetch(api + encodeURIComponent(q))).json();
+        list.replaceChildren(...rows.map(r => {
+          const [label, tag, pick] = toRow(r);
+          const b = el('button', null, label); b.append(el('span', null, tag));
+          b.onclick = pick;
+          return b;
+        }));
+        list.hidden = !rows.length;
+      } catch { list.hidden = true; }
+    }, 250);
+  });
+  input.addEventListener('focus', () => input.select());
+}
+searchBox($('nat'), $('sugg'), '/api/visa/nationalities?q=', r => [r.name, r.code, () => pickNat(r.code, r.name)]);
+searchBox($('dest'), $('dsugg'), '/api/visa/locations?q=', r => [
+  r.country ? `${r.name}` : r.name, r.country ? `${r.code} · ${r.country}` : 'Country',
+  () => pickDest(r.value, r.country ? `${r.code} ${r.name}` : r.name)]);
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search')) { $('sugg').hidden = true; $('dsugg').hidden = true; }
 });
-$('nat').addEventListener('focus', () => $('nat').select());
-document.addEventListener('click', e => { if (!e.target.closest('.search')) $('sugg').hidden = true; });
 
 const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 function plus6m() {   // 台灣時間今天 + 6 個月（月底落在該月最後一天）
@@ -167,7 +187,7 @@ async function check() {
   $('result').replaceChildren(box);
   let r;
   try {
-    const res = await fetch(`/api/visa/check?nat=${nat}&to=${dest}`);
+    const res = await fetch(`/api/visa/check?nat=${nat}&to=${encodeURIComponent(dest)}`);
     r = await res.json();
     if (!res.ok) throw new Error(r.error || 'Failed');
   } catch (e) {
