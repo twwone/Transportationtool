@@ -4876,7 +4876,7 @@ def _push_digest(notion_id: str) -> "dict | None":
     return {"files": files, "text": hashlib.sha1("\n".join(texts).encode("utf-8")).hexdigest()[:12]}
 
 
-def _push_bark(title: str, body: str) -> bool:
+def _push_bark(title: str, body: str, flight: str = "") -> bool:
     key = os.environ.get("BARK_KEY", "").strip()
     if not key:
         return False
@@ -4887,7 +4887,10 @@ def _push_bark(title: str, body: str) -> bool:
                                  # 通知左邊的大圖換成 AA STAFF 圖示（iOS 15 以上；右下角仍有小 Bark 標誌）
                                  "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png",
                                  # 點通知直接開 AA STAFF 的航班資訊頁（App 登記了 aastaff:// 網址）
-                                 "url": "aastaff://open?path=/asia-airlines"},
+                                 # 有航班就直接開到那班的需求與詳情（?open=班號）
+                                 "url": "aastaff://open?path=" + _urlparse.quote(
+                                     "/asia-airlines" + ("?open=" + _urlparse.quote(flight, safe="") if flight else ""),
+                                     safe="")},
                            timeout=8)
         return r.status_code == 200
     except Exception as e:
@@ -4904,7 +4907,7 @@ def _push_diff(flights: list, prev: dict, digests: dict) -> list:
         if old is None:
             parts = [x for x in (f.get("acft_reg"), f.get("gate") and f"GATE {f['gate']}",
                                  f.get("std") and f"STD {f['std']}") if x]
-            msgs.append((f"新航班 {fl}", "・".join(parts) or "OIC 看板新增"))
+            msgs.append((f"新航班 {fl}", "・".join(parts) or "OIC 看板新增", fl))
             continue
         changes = []
         for k, label in _PUSH_FIELDS:
@@ -4919,7 +4922,7 @@ def _push_diff(flights: list, prev: dict, digests: dict) -> list:
             elif d_new["text"] != d_old.get("text") or len(d_new["files"]) != len(d_old.get("files", {})):
                 changes.append("頁面內容更新")
         if changes:
-            msgs.append((f"{fl} 更新", "\n".join(changes)))
+            msgs.append((f"{fl} 更新", "\n".join(changes), fl))
     return msgs
 
 
@@ -4995,11 +4998,13 @@ def push_check():
     pinned = [f for f in flights if f.get("flight") in pins]
     departed = _push_departures(pinned, prev, today)
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
-    msgs = [] if first_run else _push_diff(pinned, prev, digests) + [m for m in departed.values() if m]
+    fl_of = {f["notion_id"]: f.get("flight", "") for f in pinned}
+    msgs = [] if first_run else _push_diff(pinned, prev, digests) + \
+        [(m[0], m[1], fl_of.get(nid, "")) for nid, m in departed.items() if m]
     sent = 0
     if not dry:
-        for title, body in msgs:
-            sent += _push_bark(title, body)
+        for title, body, fl in msgs:
+            sent += _push_bark(title, body, fl)
 
     new_flights = {}
     for f in flights:
@@ -5016,7 +5021,7 @@ def push_check():
         _push_state_save({"date": today, "flights": new_flights})
     return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
                     "pinned": sorted(pins),
-                    "digests": len(digests), "messages": [{"title": t, "body": b} for t, b in msgs],
+                    "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
                     "sent": sent, "dry": dry})
 
 
@@ -5025,7 +5030,8 @@ def push_test():
     token = os.environ.get("PUSH_CRON_TOKEN", "")
     if not token or not hmac.compare_digest(request.args.get("token", ""), token):
         return jsonify({"error": "unauthorized"}), 401
-    ok = _push_bark("AA STAFF 推播測試", "收到這則就代表推播設定成功")
+    fl = request.args.get("flight", "").strip()[:32]   # &flight=AK177/177：測試點通知開到該班詳情
+    ok = _push_bark(f"AA STAFF 推播測試 {fl}".strip(), "點這則會開到該班的需求與詳情" if fl else "收到這則就代表推播設定成功", fl)
     return jsonify({"ok": ok, "bark_key_set": bool(os.environ.get("BARK_KEY"))})
 
 if __name__ == "__main__":

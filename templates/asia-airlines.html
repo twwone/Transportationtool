@@ -1220,6 +1220,16 @@ bcAudio.addEventListener('timeupdate', () => {
   await loadPins();
   await loadFlights(false, null);
 
+  // 從推播點進來（?open=AK177/177）：直接打開那班的需求與詳情
+  const want = new URLSearchParams(location.search).get('open');
+  if (want) {
+    const f = _flights.find(x => x.flight === want);
+    if (f) {
+      document.querySelector(`[data-land-for="${CSS.escape(f.flight)}"]`)?.closest('.card, .flight-card')?.scrollIntoView({ block: 'center' });
+      openDetail(f.flight, f.notion_id);
+    }
+  }
+
   const syncEl = document.getElementById('syncNote');
   syncEl.textContent = '釘選狀態跨裝置同步，每日自動清空';
 })();
