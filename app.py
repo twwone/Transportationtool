@@ -5284,7 +5284,7 @@ def visa_check_api():
     dest = request.args.get("to", "").strip().upper()
     if dest in _VISA_DESTS:
         dest = f"4,{dest}"
-    if not _re.fullmatch(r"[A-Z]{3}", nat) or not _re.fullmatch(r"(\d,)?[A-Z0-9]{3}", dest):
+    if not _re.fullmatch(r"[A-Z]{1,3}", nat) or not _re.fullmatch(r"(\d,)?[A-Z0-9]{3}", dest):
         return jsonify({"error": "國籍或目的地不正確"}), 400
     try:
         lang = "zh" if request.args.get("lang") == "zh" else "en"

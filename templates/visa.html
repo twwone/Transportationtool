@@ -51,6 +51,10 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 .chip b { font-weight: 700; margin-right: 2px; }
 .chip.on b { color: #fff; }
 .sugg button span { white-space: nowrap; margin-left: 10px; }
+.sugg button { align-items: center; }
+.sg-name { display: flex; flex-direction: column; text-align: left; }
+.sg-name b { font-weight: 700; }
+.sg-name small { font-size: 0.76rem; font-weight: 500; color: var(--sub); margin-top: 1px; }
 
 .result { margin-top: 18px; }
 .verdict { border-radius: 18px; padding: 16px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
@@ -151,8 +155,9 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 function renderPicks() {
-  const q = QUICK.find(x => x[0] === nat);   // 常用國籍跟著語言換名字
-  $('nat').value = q ? q[lang === 'zh' ? 2 : 1] : natName;
+  const q = QUICK.find(x => x[0] === nat);   // 常用國籍、清單裡的國籍都跟著語言換名字
+  const n = NATS && NATS.find(x => x.code === nat);
+  $('nat').value = q ? q[lang === 'zh' ? 2 : 1] : n ? (lang === 'zh' ? n.zh : n.en) : natName;
   $('quick').replaceChildren(...QUICK.map(([c, en, zh]) => {
     const n = lang === 'zh' ? zh : en;
     const b = el('button', 'chip' + (c === nat ? ' on' : ''), n);
@@ -183,13 +188,14 @@ function searchBox(input, list, api, toRow) {
   input.addEventListener('input', () => {
     clearTimeout(typing);
     const q = input.value.trim();
-    if (q.length < 2) { list.hidden = true; return; }
+    if (q.length < (/[\u3400-\u9fff]/.test(q) ? 1 : 2)) { list.hidden = true; return; }   // 中文打一個字就查
     typing = setTimeout(async () => {
       try {
-        const rows = await (await fetch(api + encodeURIComponent(q) + '&lang=' + lang)).json();
+        const rows = typeof api === 'function' ? await api(q)
+          : await (await fetch(api + encodeURIComponent(q) + '&lang=' + lang)).json();
         list.replaceChildren(...rows.map(r => {
           const [label, tag, pick] = toRow(r);
-          const b = el('button', null, label); b.append(el('span', null, tag));
+          const b = el('button'); b.append(label, el('span', null, tag));
           b.onclick = pick;
           return b;
         }));
@@ -199,9 +205,36 @@ function searchBox(input, list, api, toRow) {
   });
   input.addEventListener('focus', () => input.select());
 }
-searchBox($('nat'), $('sugg'), '/api/visa/nationalities?q=', r => [r.name, r.code, () => pickNat(r.code, r.name)]);
+/* 國籍清單：static/data/visa-nationalities.json（TravelDoc 的國籍代碼 [ICAO, ISO2, 英文]），本機搜尋不用等網路；
+   中文名用瀏覽器內建的 Intl.DisplayNames（繁中），中文模式每一列顯示「中文名＋英文全名＋代碼」 */
+let NATS = null;
+const zhRegion = (() => { try { return new Intl.DisplayNames(['zh-Hant-TW'], { type: 'region' }); } catch { return null; } })();
+async function natList() {
+  if (!NATS) {
+    const rows = await (await fetch('/static/data/visa-nationalities.json')).json();
+    NATS = rows.map(([code, iso, en]) => {
+      let zh = '';
+      try { zh = iso && zhRegion ? zhRegion.of(iso) : ''; } catch {}
+      if (zh === iso) zh = '';
+      return { code, en, zh: zh || en };
+    });
+  }
+  return NATS;
+}
+async function natSearch(q) {
+  const k = q.toLowerCase(), list = await natList();
+  const score = n => n.code.toLowerCase() === k ? 0 : n.en.toLowerCase().startsWith(k) || n.zh.startsWith(q) ? 1
+    : n.en.toLowerCase().includes(k) || n.zh.includes(q) ? 2 : 9;
+  return list.map(n => [score(n), n]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 12).map(x => x[1]);
+}
+searchBox($('nat'), $('sugg'), natSearch, n => {
+  const label = el('div', 'sg-name');
+  if (lang === 'zh') { label.append(el('b', null, n.zh)); if (n.zh !== n.en) label.append(el('small', null, n.en)); }
+  else label.append(el('b', null, n.en));
+  return [label, n.code, () => pickNat(n.code, lang === 'zh' ? n.zh : n.en)];
+});
 searchBox($('dest'), $('dsugg'), '/api/visa/locations?q=', r => [
-  r.name, r.country ? `${r.code} · ${r.country}` : t('country'),
+  el('div', 'sg-name', r.name), r.country ? `${r.code} · ${r.country}` : t('country'),
   () => pickDest(r.value, r.country ? `${r.code} ${r.name}` : r.name)]);
 document.addEventListener('click', e => {
   if (!e.target.closest('.search')) { $('sugg').hidden = true; $('dsugg').hidden = true; }
@@ -272,6 +305,7 @@ function render(r) {
 applyLang();
 renderPicks();
 check();
+natList().then(renderPicks).catch(() => {});
 </script>
 </body>
 </html>
