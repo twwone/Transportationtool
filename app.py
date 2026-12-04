@@ -5136,7 +5136,7 @@ def _td_parse(html: str):
             sec = {"title": b["text"], "pills": [], "items": []}; sections.append(sec); pending = None
         elif sec is None: continue
         elif b["type"] == "pill": sec["pills"].append({"text": b["text"], "color": b.get("color", "")})
-        elif b["type"] == "sub" and b["text"] == "Passport Requirements":
+        elif b["type"] == "sub" and _re.search(r"Passport Requirements|文件類型|護照要求", b["text"]):   # 中文版標題是「{文件類型｝需求」
             pp = []; sec["passport"] = pp; pending = None
         elif b["type"] == "sub" and sec.get("passport") is not None and pending is None:
             pp = sec["passport"]
@@ -5154,19 +5154,61 @@ def _td_parse(html: str):
 
 
 
-def _td_check(nat: str, dest: str):
+_ZH_COUNTRY = {"MYS": "馬來西亞", "THA": "泰國", "PHL": "菲律賓", "JPN": "日本", "KOR": "韓國", "TWN": "台灣",
+               "CHN": "中國", "HKG": "香港", "MAC": "澳門", "SGP": "新加坡", "IDN": "印尼", "VNM": "越南",
+               "KHM": "柬埔寨", "MMR": "緬甸", "LAO": "寮國", "BRN": "汶萊", "IND": "印度", "AUS": "澳洲",
+               "NZL": "紐西蘭", "USA": "美國", "CAN": "加拿大", "GBR": "英國", "MDV": "馬爾地夫", "NPL": "尼泊爾",
+               "LKA": "斯里蘭卡", "BGD": "孟加拉", "PAK": "巴基斯坦", "ARE": "阿聯", "SAU": "沙烏地阿拉伯", "TUR": "土耳其"}
+
+
+def _td_country_name(dest: str, lang: str) -> str:
+    """目的地所屬國家的名稱（英文或繁中）。TravelDoc 結果裡的國家名會沿用別人上一次查詢的語言
+    （英文版也可能出現「馬來西亞」），拿這個名字蓋回去"""
+    def find(q, culture):
+        try:
+            rows = _requests.get(_TD_BASE + "/api/ExploreAPI/GetLocationsAsync",
+                                 params={"searchText": q, "culture": culture},
+                                 headers={"User-Agent": _TD_UA}, timeout=8).json()
+        except Exception:
+            return None
+        return next((x for x in rows if x.get("locationCode") == q), None)
+    code = dest.split(",")[-1]
+    row = find(code, "en-GB")
+    if not row:
+        return ""
+    if lang != "zh":
+        return row.get("countryDescription") or ""
+    icao = row.get("countryIcao") or code
+    if icao in _ZH_COUNTRY:   # TravelDoc 的繁中國名有時是簡體，常見的自己對照
+        return _ZH_COUNTRY[icao]
+    zh = find(icao, "zh-Hant")   # 機場查中文還是英文國名，要用國家碼再查一次
+    return (zh or {}).get("countryDescription") or row.get("countryDescription") or ""
+
+
+def _td_fix_country(data: dict, name: str) -> None:
+    if not name:
+        return
+    for sec in data["sections"]:
+        sec["title"] = _re.sub(r"^(Can you travel to ).+?\?$", lambda m: f"{m.group(1)}{name}?", sec["title"])
+    for pp in data["passport"]:
+        pp["value"] = _re.sub(r"((?:arrival|stay|departure) (?:in|from) ).+$", lambda m: m.group(1) + name, pp["value"],
+                              flags=_re.I)
+
+
+def _td_check(nat: str, dest: str, lang: str = "en"):
     """國籍（ICAO 三碼）從 TPE 飛 dest 的入境規定；dest 是 TravelDoc 的地點值
     （機場「4,KIX」、國家「JPN」）；失敗回 None"""
     s = _requests.Session()
     s.headers["User-Agent"] = _TD_UA
-    home = s.get(_TD_BASE + "/", timeout=20).text
+    path = "/zh/" if lang == "zh" else "/"   # 中文版（繁體）：首頁和送出都走 /zh/，結果就是中文
+    home = s.get(_TD_BASE + path, timeout=20).text
     tok = _re.findall(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"', home)
     uf = _re.findall(r'name="ufprt"[^>]*value="([^"]+)"', home)
     if not tok or not uf:
         return None
     form = {"DocumentType": "Passport", "Nationality": nat, "TravelingFrom": "TWN",   # 出發地要用國家碼（填機場 4,TPE 會被導到錯誤頁）
             "TravelingTo": dest, "__RequestVerificationToken": tok[0], "ufprt": uf[-1]}
-    r = s.post(_TD_BASE + "/", files={k: (None, v) for k, v in form.items()}, timeout=30)
+    r = s.post(_TD_BASE + path, files={k: (None, v) for k, v in form.items()}, timeout=30)
     if r.status_code != 200:
         return None
     sections = _td_parse(r.text)
@@ -5174,8 +5216,8 @@ def _td_check(nat: str, dest: str):
         return None
     first = sections[0]
     verdict = first["pills"][0] if first["pills"] else {"text": "", "color": ""}
-    visa_txt = next((i["text"] for i in first["items"] if i["title"].lower().startswith("visa")), "")
-    stay = _re.search(r"Maximum stay of ([^.]+)", visa_txt)
+    visa_txt = next((i["text"] for i in first["items"] if i["title"].lower().startswith(("visa", "簽證"))), "")
+    stay = _re.search(r"Maximum stay of ([^.]+)", visa_txt) or _re.search(r"最長停留\s*([^。]+)", visa_txt)
     return {"verdict": verdict["text"], "color": verdict["color"], "stay": stay.group(1) if stay else "",
             "passport": first.get("passport", []), "sections": sections}
 
@@ -5192,10 +5234,14 @@ def visa_nationalities_api():
     if len(q) < 2:
         return jsonify([])
     try:
-        r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetNationalitiesAsync",
-                          params={"searchText": q, "culture": "en-GB"},
-                          headers={"User-Agent": _TD_UA}, timeout=10)
-        rows = r.json() if r.status_code == 200 else []
+        rows = []
+        for culture in (("zh-Hant", "en-GB") if request.args.get("lang") == "zh" else ("en-GB",)):
+            r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetNationalitiesAsync",
+                              params={"searchText": q, "culture": culture},
+                              headers={"User-Agent": _TD_UA}, timeout=10)
+            rows = r.json() if r.status_code == 200 else []
+            if rows:
+                break
     except Exception:
         rows = []
     return jsonify([{"code": x.get("countryIcao"), "name": x.get("countryDescription")}
@@ -5209,10 +5255,14 @@ def visa_locations_api():
     if len(q) < 2:
         return jsonify([])
     try:
-        r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetLocationsAsync",
-                          params={"searchText": q, "culture": "en-GB"},
-                          headers={"User-Agent": _TD_UA}, timeout=10)
-        rows = r.json() if r.status_code == 200 else []
+        rows = []
+        for culture in (("zh-Hant", "en-GB") if request.args.get("lang") == "zh" else ("en-GB",)):
+            r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetLocationsAsync",
+                              params={"searchText": q, "culture": culture},
+                              headers={"User-Agent": _TD_UA}, timeout=10)
+            rows = r.json() if r.status_code == 200 else []
+            if rows:
+                break
     except Exception:
         rows = []
     out = []
@@ -5237,7 +5287,12 @@ def visa_check_api():
     if not _re.fullmatch(r"[A-Z]{3}", nat) or not _re.fullmatch(r"(\d,)?[A-Z0-9]{3}", dest):
         return jsonify({"error": "國籍或目的地不正確"}), 400
     try:
-        data = _td_check(nat, dest)
+        lang = "zh" if request.args.get("lang") == "zh" else "en"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_name = pool.submit(_td_country_name, dest, lang)
+            data = _td_check(nat, dest, lang)
+            if data:
+                _td_fix_country(data, fut_name.result())
     except Exception as e:
         app.logger.error(f"visa_check: {e}")
         data = None

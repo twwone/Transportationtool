@@ -26,6 +26,8 @@ body {
 }
 .back-btn { color: var(--red); font-weight: 700; font-size: 0.88rem; text-decoration: none; justify-self: start; }
 .topbar-title { color: var(--red); font-weight: 800; font-size: 1rem; }
+.lang-btn { justify-self: end; border: 1.5px solid var(--red); background: #fff; color: var(--red); font: inherit;
+            font-size: 0.78rem; font-weight: 700; padding: 4px 12px; border-radius: 100px; }
 main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 
 .label { font-size: 0.68rem; font-weight: 700; color: var(--sub); letter-spacing: 0.08em; margin: 14px 4px 8px; }
@@ -84,32 +86,61 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 </head>
 <body>
 <div class="topbar">
-  <a class="back-btn" href="/airasia-app">‹ Home</a>
-  <span class="topbar-title">Visa Check</span>
+  <a class="back-btn" href="/airasia-app" data-i18n="home">‹ Home</a>
+  <span class="topbar-title" data-i18n="title">Visa Check</span>
+  <button class="lang-btn" id="lang" type="button">中文</button>
 </div>
 <main>
-  <div class="label">PASSPORT</div>
+  <div class="label" data-i18n="passport">PASSPORT</div>
   <div class="search">
     <input id="nat" type="text" placeholder="Search nationality" autocomplete="off" autocapitalize="words">
     <div class="sugg" id="sugg" hidden></div>
   </div>
   <div class="chips" id="quick"></div>
 
-  <div class="label">TPE TO</div>
+  <div class="label" data-i18n="to">TPE TO</div>
   <div class="search">
     <input id="dest" type="text" placeholder="Search country or airport" autocomplete="off" autocapitalize="words">
     <div class="sugg" id="dsugg" hidden></div>
   </div>
   <div class="chips" id="dests">
-    {% for code, name in dests.items() %}<button class="chip" data-to="{{ code }}" data-name="{{ name }}"><b>{{ code }}</b> {{ name }}</button>{% endfor %}
+    {% for code, name in dests.items() %}<button class="chip" data-to="{{ code }}" >{{ code }}</button>{% endfor %}
   </div>
 
   <div class="result" id="result"></div>
 </main>
 <script>
 /* 簽證查詢：每次都即時查 TravelDoc（後端 /api/visa/check 只轉送、不存），頁面自己畫 */
-const QUICK = [['TWN','Taiwan'],['THA','Thailand'],['MYS','Malaysia'],['PHL','Philippines'],['CHN','China'],
-               ['HKG','Hong Kong'],['VNM','Vietnam'],['IDN','Indonesia'],['IND','India'],['USA','USA'],['JPN','Japan'],['KOR','Korea']];
+const QUICK = [['TWN','Taiwan','台灣'],['THA','Thailand','泰國'],['MYS','Malaysia','馬來西亞'],['PHL','Philippines','菲律賓'],
+               ['CHN','China','中國'],['HKG','Hong Kong','香港'],['VNM','Vietnam','越南'],['IDN','Indonesia','印尼'],
+               ['IND','India','印度'],['USA','USA','美國'],['JPN','Japan','日本'],['KOR','Korea','韓國']];
+/* 語言：介面字串自己翻，TravelDoc 的內容改查中文版（/zh/） */
+const T = {
+  en: { home: '‹ Home', title: 'Visa Check', passport: 'PASSPORT', to: 'TPE TO', natPh: 'Search nationality',
+        destPh: 'Search country or airport', pick: 'Pick a passport and a destination.', checking: 'Checking TravelDoc…',
+        fail: 'TravelDoc is not reachable. Try again later.', details: 'See details', stay: 'Max stay ', live: 'Live from TravelDoc',
+        refresh: 'Refresh', prevail: 'Timatic / check-in system prevails.', country: 'Country', btn: '中文' },
+  zh: { home: '‹ 首頁', title: '簽證查詢', passport: '護照國籍', to: '從 TPE 前往', natPh: '搜尋國籍（可打中文）',
+        destPh: '搜尋國家或機場（可打中文）', pick: '選擇護照國籍和目的地。', checking: '正在查詢 TravelDoc…',
+        fail: 'TravelDoc 暫時連不上，請稍後再試。', details: '看詳細內容', stay: '最長停留 ', live: 'TravelDoc 即時資料',
+        refresh: '重新查詢', prevail: '以 Timatic／報到系統為準。', country: '國家', btn: 'EN' },
+};
+let lang = 'en';
+try { lang = localStorage.getItem('visa_lang') === 'zh' ? 'zh' : 'en'; } catch {}
+const t = k => T[lang][k];
+/* TravelDoc 中文版還夾著沒翻的英文句型，這裡補翻（只在中文模式） */
+const ZH_FIX = [
+  [/^Can you travel to (.+?)\?$/i, '可以入境$1嗎？'], [/^You may need to prove$/i, '可能需要證明'], [/^Conditions apply$/i, '附帶條件'],
+  [/^6 months after arrival in (.+)$/i, '入境$1後須有 6 個月效期'], [/^6 months after departure from (.+)$/i, '離開$1後須有 6 個月效期'],
+  [/^Valid for period of stay in (.+)$/i, '涵蓋在$1停留期間'], [/^Valid on arrival in (.+)$/i, '入境$1時有效即可'],
+];
+const zh = txt => lang !== 'zh' ? txt : ZH_FIX.reduce((s, [re, to]) => s.replace(re, to), txt);
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+  $('nat').placeholder = t('natPh'); $('dest').placeholder = t('destPh'); $('lang').textContent = t('btn');
+}
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 let nat = lsGet('visa_nat', ''), natName = lsGet('visa_nat_name', ''), seq = 0;
@@ -120,13 +151,16 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 function renderPicks() {
-  $('nat').value = natName;
-  $('quick').replaceChildren(...QUICK.map(([c, n]) => {
+  const q = QUICK.find(x => x[0] === nat);   // 常用國籍跟著語言換名字
+  $('nat').value = q ? q[lang === 'zh' ? 2 : 1] : natName;
+  $('quick').replaceChildren(...QUICK.map(([c, en, zh]) => {
+    const n = lang === 'zh' ? zh : en;
     const b = el('button', 'chip' + (c === nat ? ' on' : ''), n);
     b.onclick = () => pickNat(c, n);
     return b;
   }));
-  $('dest').value = destName;
+  const chip = document.querySelector(`#dests .chip[data-to="${CSS.escape(dest)}"]`);
+  $('dest').value = chip ? dest : destName;   // 我們的航點只顯示代碼
   document.querySelectorAll('#dests .chip').forEach(b => b.classList.toggle('on', b.dataset.to === dest));
 }
 function pickDest(value, name) {
@@ -137,7 +171,11 @@ function pickNat(code, name) {
   nat = code; natName = name; lsSet('visa_nat', code); lsSet('visa_nat_name', name);
   $('sugg').hidden = true; $('nat').blur(); renderPicks(); check();
 }
-document.querySelectorAll('#dests .chip').forEach(b => b.onclick = () => pickDest(b.dataset.to, `${b.dataset.to} ${b.dataset.name}`));
+document.querySelectorAll('#dests .chip').forEach(b => b.onclick = () => pickDest(b.dataset.to, b.dataset.to));
+$('lang').onclick = () => {
+  lang = lang === 'zh' ? 'en' : 'zh'; lsSet('visa_lang', lang);
+  applyLang(); renderPicks(); check();
+};
 
 /* 搜尋框：打字 250ms 後查 TravelDoc 的清單（國籍、目的地共用） */
 function searchBox(input, list, api, toRow) {
@@ -148,7 +186,7 @@ function searchBox(input, list, api, toRow) {
     if (q.length < 2) { list.hidden = true; return; }
     typing = setTimeout(async () => {
       try {
-        const rows = await (await fetch(api + encodeURIComponent(q))).json();
+        const rows = await (await fetch(api + encodeURIComponent(q) + '&lang=' + lang)).json();
         list.replaceChildren(...rows.map(r => {
           const [label, tag, pick] = toRow(r);
           const b = el('button', null, label); b.append(el('span', null, tag));
@@ -163,7 +201,7 @@ function searchBox(input, list, api, toRow) {
 }
 searchBox($('nat'), $('sugg'), '/api/visa/nationalities?q=', r => [r.name, r.code, () => pickNat(r.code, r.name)]);
 searchBox($('dest'), $('dsugg'), '/api/visa/locations?q=', r => [
-  r.country ? `${r.name}` : r.name, r.country ? `${r.code} · ${r.country}` : 'Country',
+  r.name, r.country ? `${r.code} · ${r.country}` : t('country'),
   () => pickDest(r.value, r.country ? `${r.code} ${r.name}` : r.name)]);
 document.addEventListener('click', e => {
   if (!e.target.closest('.search')) { $('sugg').hidden = true; $('dsugg').hidden = true; }
@@ -179,19 +217,19 @@ function plus6m() {   // 台灣時間今天 + 6 個月（月底落在該月最�
 
 async function check() {
   if (!nat || !dest) {
-    $('result').replaceChildren(el('div', 'msg', 'Pick a passport and a destination.'));
+    $('result').replaceChildren(el('div', 'msg', t('pick')));
     return;
   }
   const my = ++seq;
-  const box = el('div', 'msg'); box.append(el('span', 'spin'), 'Checking TravelDoc…');
+  const box = el('div', 'msg'); box.append(el('span', 'spin'), t('checking'));
   $('result').replaceChildren(box);
   let r;
   try {
-    const res = await fetch(`/api/visa/check?nat=${nat}&to=${encodeURIComponent(dest)}`);
+    const res = await fetch(`/api/visa/check?nat=${nat}&to=${encodeURIComponent(dest)}&lang=${lang}`);
     r = await res.json();
     if (!res.ok) throw new Error(r.error || 'Failed');
   } catch (e) {
-    if (my === seq) $('result').replaceChildren(el('div', 'msg', e.message || 'TravelDoc is not reachable. Try again later.'));
+    if (my === seq) $('result').replaceChildren(el('div', 'msg', lang === 'zh' ? t('fail') : (e.message || t('fail'))));
     return;
   }
   if (my !== seq) return;
@@ -201,13 +239,13 @@ async function check() {
 function render(r) {
   const out = [];
   const v = el('div', 'verdict ' + (r.color || ''));
-  v.append(el('div', 'v-main', r.verdict || 'See details'));
-  if (r.stay) v.append(el('div', 'v-sub', 'Max stay ' + r.stay));
+  v.append(el('div', 'v-main', r.verdict || t('details')));
+  if (r.stay) v.append(el('div', 'v-sub', t('stay') + r.stay));
   if (r.passport && r.passport.length) {
     const dl = el('dl', 'pp');
     r.passport.forEach(p => {
       dl.append(el('dt', null, p.label));
-      const dd = el('dd', null, p.value);
+      const dd = el('dd', null, zh(p.value));
       if (/6 months after arrival/i.test(p.value)) { dd.append(document.createElement('br')); dd.append(el('b', null, '≥ ' + plus6m())); }
       dl.append(dd);
     });
@@ -217,20 +255,21 @@ function render(r) {
   (r.sections || []).forEach((s, i) => {
     if (!s.items.length) return;
     const d = el('details', 'sec'); if (i === 0) d.open = true;
-    d.append(el('summary', null, s.title));
+    d.append(el('summary', null, zh(s.title)));
     s.items.forEach(it => { const w = el('div', 'item'); w.append(el('h3', null, it.title.toUpperCase()), el('p', null, it.text)); d.append(w); });
     out.push(d);
   });
-  const t = new Date((r.checked_at || Date.now() / 1000) * 1000 + 8 * 3600e3);
-  const when = `${String(t.getUTCMonth() + 1).padStart(2, '0')}/${String(t.getUTCDate()).padStart(2, '0')} ${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+  const ts = new Date((r.checked_at || Date.now() / 1000) * 1000 + 8 * 3600e3);
+  const when = `${String(ts.getUTCMonth() + 1).padStart(2, '0')}/${String(ts.getUTCDate()).padStart(2, '0')} ${String(ts.getUTCHours()).padStart(2, '0')}:${String(ts.getUTCMinutes()).padStart(2, '0')}`;
   const f = el('div', 'foot');
-  f.append(`Live from TravelDoc · ${when} · `);
-  const again = el('button', null, 'Refresh'); again.onclick = () => check(); f.append(again);
-  f.append(document.createElement('br'), 'Timatic / check-in system prevails.');
+  f.append(`${t('live')} · ${when} · `);
+  const again = el('button', null, t('refresh')); again.onclick = () => check(); f.append(again);
+  f.append(document.createElement('br'), t('prevail'));
   out.push(f);
   $('result').replaceChildren(...out);
 }
 
+applyLang();
 renderPicks();
 check();
 </script>
