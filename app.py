@@ -5067,6 +5067,163 @@ def push_test():
     ok = _push_bark(f"AA STAFF 推播測試 {fl}".strip(), "點這則會開到該班的需求與詳情" if fl else "收到這則就代表推播設定成功", fl)
     return jsonify({"ok": ok, "bark_key_set": bool(os.environ.get("BARK_KEY"))})
 
+# ── 簽證查詢（資料來自 TravelDoc 公開網站，自己的頁面 /visa 顯示）──────────────────
+# TravelDoc 沒有公開 API：先 GET 首頁拿表單驗證碼，再 POST 表單，結果是 HTML，解析手機版區塊。
+# 使用者個人低頻查詢（一天不到 10 次），結果快取 12 小時，同一組國籍／目的地不重複打。
+from html.parser import HTMLParser
+
+_TD_BASE = "https://www.traveldoc.aero"
+_TD_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 "
+          "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1")
+_TD_CACHE_SEC = 12 * 3600
+_VISA_DESTS = {"BKK": "Bangkok (BKK)", "DMK": "Bangkok (DMK)", "KUL": "Kuala Lumpur (KUL)", "MNL": "Manila (MNL)"}
+
+
+class _TDParser(HTMLParser):
+    """TravelDoc 結果頁（手機版區塊）→ 依序的片段：heading／pill／sub／info"""
+    SKIP = ("IVisa", "Breeze", "Affiliate")
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.out, self.cur, self.skip = [], [], None, 0
+    NOPUSH = ("br", "img", "svg", "path", "input", "meta", "link", "hr", "g", "circle", "rect", "polygon", "use")
+    def handle_starttag(self, tag, attrs):
+        if tag in self.NOPUSH:
+            if tag == "br" and self.cur: self.cur["text"] += "\n"
+            return
+        cls = dict(attrs).get("class", "") or ""
+        role = None
+        if any(k in cls for k in self.SKIP) or tag in ("script", "style"):
+            self.skip += 1; role = "skip"
+        elif not self.skip and self.cur is None:
+            if "DetailHeading" in cls: role = "heading"
+            elif tag == "button" and "button-Solid-" in cls:
+                role = "pill"; color = _re.search(r"button-Solid-(\w+?)-", cls)
+            elif tag == "button" and "button-pill-border" in cls and "active" not in cls: role = "value"
+            elif "SearchResultsDetailSubHeading" in cls: role = "sub"
+            elif "SearchResultsDetailInfo" in cls: role = "info"
+            if role:
+                self.cur = {"type": role, "text": "", "depth": len(self.stack) + 1}
+                if role == "pill": self.cur["color"] = (color.group(1).lower() if color else "")
+        if self.cur and tag in ("p", "li", "div", "ol", "ul") and self.cur["text"] and not self.cur["text"].endswith("\n"):
+            self.cur["text"] += "\n"
+        if self.cur and tag == "li": self.cur["text"] += "• "
+        self.stack.append((tag, role))
+    def handle_endtag(self, tag):
+        if tag in self.NOPUSH or not any(t == tag for t, _ in self.stack):
+            return
+        while self.stack:
+            t, role = self.stack.pop()
+            if role == "skip": self.skip -= 1
+            if self.cur and len(self.stack) < self.cur["depth"]:
+                txt = _re.sub(r"[ \t\r\f\v]+", " ", self.cur["text"])
+                txt = "\n".join(l.strip() for l in txt.split("\n") if l.strip())
+                if txt: self.out.append({**self.cur, "text": txt})
+                self.cur = None
+            if t == tag: break
+    def handle_data(self, data):
+        if self.cur is not None and not self.skip:
+            self.cur["text"] += data
+
+def _td_parse(html: str):
+    """TravelDoc 結果頁 → [{title, pills:[{text,color}], items:[{title,text}], passport:[{label,value}]}]"""
+    i = html.find('id="MobiledestinationMessage"'); j = html.find('id="MobiletranstMessage"')
+    if i < 0: return None
+    p = _TDParser(); p.feed(html[html.rfind("<", 0, i): j if j > 0 else None])
+    sections, sec, pending = [], None, None
+    for b in p.out:
+        if b["type"] == "heading":
+            sec = {"title": b["text"], "pills": [], "items": []}; sections.append(sec); pending = None
+        elif sec is None: continue
+        elif b["type"] == "pill": sec["pills"].append({"text": b["text"], "color": b.get("color", "")})
+        elif b["type"] == "sub" and b["text"] == "Passport Requirements":
+            pp = []; sec["passport"] = pp; pending = None
+        elif b["type"] == "sub" and sec.get("passport") is not None and pending is None:
+            pp = sec["passport"]
+            if pp and "value" not in pp[-1]: pp[-1]["value"] = b["text"]
+            else: pp.append({"label": b["text"]})
+        elif b["type"] == "sub":
+            pending = {"title": b["text"], "text": ""}; sec["items"].append(pending)
+        elif b["type"] in ("info", "value") and pending is not None:
+            pending["text"] = (pending["text"] + "\n" + b["text"]).strip()
+    ad = _re.compile(r"breezesim|e-SIM from Breeze|iVisa", _re.I)
+    for s in sections:   # 沒內容的小標、廣告（eSIM、代辦簽證）拿掉
+        s["items"] = [it for it in s["items"] if it["text"] and not ad.search(it["text"])]
+        s["passport"] = [x for x in s.get("passport") or [] if x.get("value")]
+    return sections
+
+
+
+def _td_check(nat: str, dest: str):
+    """國籍（ICAO 三碼）從 TPE 飛 dest 的入境規定；失敗回 None"""
+    s = _requests.Session()
+    s.headers["User-Agent"] = _TD_UA
+    home = s.get(_TD_BASE + "/", timeout=20).text
+    tok = _re.findall(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"', home)
+    uf = _re.findall(r'name="ufprt"[^>]*value="([^"]+)"', home)
+    if not tok or not uf:
+        return None
+    form = {"DocumentType": "Passport", "Nationality": nat, "TravelingFrom": "TWN",   # 出發地要用國家碼（填機場 4,TPE 會被導到錯誤頁）
+            "TravelingTo": f"4,{dest}", "__RequestVerificationToken": tok[0], "ufprt": uf[-1]}
+    r = s.post(_TD_BASE + "/", files={k: (None, v) for k, v in form.items()}, timeout=30)
+    if r.status_code != 200:
+        return None
+    sections = _td_parse(r.text)
+    if not sections:
+        return None
+    first = sections[0]
+    verdict = first["pills"][0] if first["pills"] else {"text": "", "color": ""}
+    visa_txt = next((i["text"] for i in first["items"] if i["title"].lower().startswith("visa")), "")
+    stay = _re.search(r"Maximum stay of ([^.]+)", visa_txt)
+    return {"verdict": verdict["text"], "color": verdict["color"], "stay": stay.group(1) if stay else "",
+            "passport": first.get("passport", []), "sections": sections}
+
+
+@app.route("/visa")
+def visa_page():
+    """AA STAFF：簽證查詢（自己的頁面，資料來自 TravelDoc）"""
+    return render_template("visa.html", dests=_VISA_DESTS)
+
+
+@app.route("/api/visa/nationalities")
+def visa_nationalities_api():
+    q = request.args.get("q", "").strip()[:40]
+    if len(q) < 2:
+        return jsonify([])
+    try:
+        r = _requests.get(_TD_BASE + "/api/ExploreAPI/GetNationalitiesAsync",
+                          params={"searchText": q, "culture": "en-GB"},
+                          headers={"User-Agent": _TD_UA}, timeout=10)
+        rows = r.json() if r.status_code == 200 else []
+    except Exception:
+        rows = []
+    return jsonify([{"code": x.get("countryIcao"), "name": x.get("countryDescription")}
+                    for x in rows if x.get("countryIcao")][:12])
+
+
+@app.route("/api/visa/check")
+def visa_check_api():
+    nat = request.args.get("nat", "").strip().upper()
+    dest = request.args.get("to", "").strip().upper()
+    if not _re.fullmatch(r"[A-Z]{3}", nat) or dest not in _VISA_DESTS:
+        return jsonify({"error": "國籍或目的地不正確"}), 400
+    key = f"visa:td:{nat}:{dest}"
+    cached = _kv_get(key)
+    if isinstance(cached, dict) and time.time() - cached.get("at", 0) < _TD_CACHE_SEC and \
+            request.args.get("fresh") != "1":
+        return jsonify({**cached["data"], "cached_at": cached["at"]})
+    try:
+        data = _td_check(nat, dest)
+    except Exception as e:
+        app.logger.error(f"visa_check: {e}")
+        data = None
+    if not data:
+        if isinstance(cached, dict):   # 對方暫時連不上就給舊的，標示查詢時間
+            return jsonify({**cached["data"], "cached_at": cached["at"], "stale": True})
+        return jsonify({"error": "TravelDoc 暫時查不到，請稍後再試"}), 502
+    now = time.time()
+    _kv_set(key, {"at": now, "data": data})
+    return jsonify({**data, "cached_at": now})
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5566))
     print(f"啟動中，請開啟 http://localhost:{port}")
