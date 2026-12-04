@@ -56,8 +56,8 @@ html.vt-run .rise { animation: none; }
     <a class="rise d5" href="/flight-schedule">Flight Schedule</a>
     <a class="rise d6" href="/schedule">Schedule</a>
   </nav>
-  <!-- 點這行開 IATA Travel Centre（Timatic 資料，跟櫃台報到同一份）查入境規定；對方禁止 iframe 嵌入，App 會用內建瀏覽器開 -->
-  <a class="pp rise d6" href="https://www.iatatravelcentre.com/">Passport 6M validity <b id="pp-date"></b><i>›</i></a>
+  <!-- 點這行查簽證：TravelDoc（ICTS Europe，航空公司也在用的入境規定資料）；#aa-embed=標題 讓 App 直接嵌在 App 裡開（對方禁止 iframe，App 自己的 WebView 不受限），舊版 App／瀏覽器照常開網頁 -->
+  <a class="pp rise d6" href="https://www.traveldoc.aero/#aa-embed=Visa%20Check">Passport 6M validity <b id="pp-date"></b><i>›</i></a>
 </main>
 <script>
 /* 護照 6 個月效期：台灣時間今天 + 6 個月（月底落在該月最後一天，8/31 → 2/28）；切回 App 時重算 */
