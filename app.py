@@ -4877,7 +4877,7 @@ def _push_digest(notion_id: str) -> "dict | None":
 
 
 def _push_bark(title: str, body: str, flight: str = "", sound: str = "bell", call: bool = False) -> bool:
-    """sound：Bark 內建鈴聲名稱（一般動態 bell、落地前 30/20 分 glass、10 分 alarm）；call=True 鈴聲重複響 30 秒"""
+    """所有推播統一用 bell；sound／call 只給 /api/push/test 試聽其他鈴聲用"""
     key = os.environ.get("BARK_KEY", "").strip()
     if not key:
         return False
@@ -4977,11 +4977,9 @@ def _push_departures(flights: list, prev: dict, today: str) -> tuple:
                 hit = [t for t in _PUSH_NEAR if left <= t and t not in done]
                 if hit:
                     gate = gate_of.get(nid)
-                    last = min(t for t in _PUSH_NEAR if left <= t) == min(_PUSH_NEAR)   # 最後一次（10 分）用鬧鈴連響
                     near[nid] = ((f"{no} {max(1, round(left))} 分鐘後落地",
                                   "・".join(x for x in (f"ETA {_push_hm(eta)}", gate and f"GATE {gate}",
-                                                        f"{leg.get('origin') or '?'} → TPE") if x),
-                                  "alarm" if last else "glass", last),
+                                                        f"{leg.get('origin') or '?'} → TPE") if x)),
                                  sorted(set(done) | {t for t in _PUSH_NEAR if left <= t}, reverse=True))
     return out, near
 
@@ -5031,13 +5029,13 @@ def push_check():
     departed, near = _push_departures(pinned, prev, today)
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
     fl_of = {f["notion_id"]: f.get("flight", "") for f in pinned}
-    msgs = [] if first_run else [(*m, "bell", False) for m in _push_diff(pinned, prev, digests)] + \
-        [(m[0], m[1], fl_of.get(nid, ""), "bell", False) for nid, m in departed.items() if m] + \
-        [(m[0][0], m[0][1], fl_of.get(nid, ""), m[0][2], m[0][3]) for nid, m in near.items() if m[0]]
+    msgs = [] if first_run else _push_diff(pinned, prev, digests) + \
+        [(m[0], m[1], fl_of.get(nid, "")) for nid, m in departed.items() if m] + \
+        [(m[0][0], m[0][1], fl_of.get(nid, "")) for nid, m in near.items() if m[0]]
     sent = 0
     if not dry:
-        for title, body, fl, snd, call in msgs:
-            sent += _push_bark(title, body, fl, snd, call)
+        for title, body, fl in msgs:
+            sent += _push_bark(title, body, fl)
 
     new_flights = {}
     for f in flights:
@@ -5057,7 +5055,7 @@ def push_check():
         _push_state_save({"date": today, "flights": new_flights})
     return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
                     "pinned": sorted(pins),
-                    "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl, "sound": sd} for t, b, fl, sd, _c in msgs],
+                    "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
                     "sent": sent, "dry": dry})
 
 
