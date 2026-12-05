@@ -278,7 +278,8 @@ input::placeholder { color:#6f7276; }
 .hold-input.err  { border-color:var(--danger); color:var(--danger); background:#2e1a1d; }
 .hold-input.off  { color:var(--disabled); pointer-events:none; }
 .hold-calc { flex:1; background:#000; border:1px solid #666a70; border-radius:3px; padding:8px 10px; text-align:left; min-height:56px; }
-.hold-calc:empty::before { content:"0 KG"; font-family:var(--num); font-size:0.88rem; font-weight:500; color:var(--sub); }
+/* 空艙也寫 0 KG，跟有重量的艙同字級同綠色 */
+.hold-calc:empty::before { content:"0 KG"; font-family:var(--num); font-size:1.22rem; font-weight:700; color:var(--green); }
 .hold-calc-kg  { font-family:var(--num); font-size:1.22rem; font-weight:700; color:var(--green); }
 .hold-calc-kg.zero { color:var(--sub); font-weight:500; font-size:0.88rem; }
 .hold-calc-sub { font-family:Menlo,monospace; font-size:0.66rem; color:var(--text); margin-top:2px; }
