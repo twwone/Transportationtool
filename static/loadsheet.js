@@ -1864,8 +1864,8 @@ function lirHtml(d) {
         <tr><td rowspan="2" class="blank"></td><th class="dark">BULK</th><th class="dark" colspan="2">AFT CARGO</th><th class="dark" colspan="2">FWD CARGO</th><th class="dark" rowspan="2" style="font-size:12px;width:115px">TOTAL</th></tr>
         <tr><th class="dark cmp">COMPARTMENT 5</th><th class="dark cmp">COMPARTMENT 4</th><th class="dark cmp">COMPARTMENT 3</th><th class="dark cmp">COMPARTMENT 2</th><th class="dark cmp">COMPARTMENT 1</th></tr>
         ${row('ARRIVAL LOAD', id => arr ? V(arr[hn(id)] ?? '', 'big') : '', arr ? V(arr.total ?? '', 'big') : '')}
-        ${row('LOADING<br>INSTRUCTION', id => V((d.holds[id] || {}).kg || '—', 'big'), sum ? V(sum, 'big') : '')}
-        ${row('DEPARTURE<br>LOAD REPORT', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(codes(h), 'code2'); }, sum ? V(sum, 'big') : '')}
+        ${row('LOADING<br>INSTRUCTION', id => V((d.holds[id] || {}).kg || 0, 'big'), V(sum, 'big'))}
+        ${row('DEPARTURE<br>LOAD REPORT', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(codes(h), 'code2'); }, V(sum, 'big'))}
       </table>
       <div class="foot">
         <div><div class="fh">PREPARED BY:</div>
@@ -1921,7 +1921,7 @@ function lirHtmlAk(d) {
           <td><span class="lbl">PAX ZONE OC<span class="k-max">(MAX: 69 PAX)</span></span>${V(px ? px.zp[2] : '')}</td></tr>
         <tr class="k-tot"><td colspan="2"${d.cargo[0] || d.cargo[1] ? '' : ' class="lir-x"'}>${F('TOTAL CARGO<br>(WEIGHT KG):', d.cargo[0] || d.cargo[1] ? V([d.cargo[0] ? d.cargo[0] + 'P' : '', d.cargo[1] ? d.cargo[1] + 'KG' : ''].filter(Boolean).join(' / ')) : '')}${d.cargo[0] || d.cargo[1] ? '' : LIR_XLINE}</td>
           <td colspan="3">${F('TOTAL LUGGAGE<br>(PCS/WEIGHT KG):', d.bags[0] ? V(`${d.bags[0]}P / ${d.bags[1]}KG`) : '')}</td>
-          <td>${F('TOTAL WEIGHT:', sum ? V(sum) : '')}</td></tr>
+          <td>${F('TOTAL WEIGHT:', V(sum))}</td></tr>
       </table>
       <table class="k-si"><tr><td><span class="lbl">SPECIAL INSTRUCTION (SI):</span>${d.si.map(t => V(t)).join('')}</td></tr></table>
       <div class="k-notes">* Please tick (√) at specific place<br>* If empty box, please indicate with a dash (-)</div>
@@ -1939,8 +1939,8 @@ function lirHtmlAk(d) {
       <table class="k-load">
         ${head}<th class="k-tw">TOTAL WEIGHT</th></tr>
         ${row('ARRIVAL LOAD', id => arr ? V(arr[hn(id)] ?? '', 'big') : '', arr ? V(arr.total ?? '', 'big') : '')}
-        ${row('LOADING<br>INSTRUCTIONS', id => V((d.holds[id] || {}).kg || 0, 'big'), sum ? V(sum, 'big') : '')}
-        ${row('DEPARTURE<br>LOAD', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(lirCodes(h), 'code2'); }, sum ? V(sum, 'big') : '')}
+        ${row('LOADING<br>INSTRUCTIONS', id => V((d.holds[id] || {}).kg || 0, 'big'), V(sum, 'big'))}
+        ${row('DEPARTURE<br>LOAD', id => { const h = d.holds[id] || {}; return V(h.kg || 0, 'big') + V(lirCodes(h), 'code2'); }, V(sum, 'big'))}
       </table>
       <div class="k-bottom">
         <div class="k-sig"><div class="k-bh">SIGNATURE</div>
