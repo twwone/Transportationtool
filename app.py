@@ -4876,14 +4876,15 @@ def _push_digest(notion_id: str) -> "dict | None":
     return {"files": files, "text": hashlib.sha1("\n".join(texts).encode("utf-8")).hexdigest()[:12]}
 
 
-def _push_bark(title: str, body: str, flight: str = "") -> bool:
+def _push_bark(title: str, body: str, flight: str = "", sound: str = "bell", call: bool = False) -> bool:
+    """sound：Bark 內建鈴聲名稱（一般動態 bell、落地前 30/20 分 glass、10 分 alarm）；call=True 鈴聲重複響 30 秒"""
     key = os.environ.get("BARK_KEY", "").strip()
     if not key:
         return False
     try:
         r = _requests.post(f"https://api.day.app/{key}",
                            json={"title": title, "body": body, "group": "AA STAFF",
-                                 "level": "timeSensitive", "sound": "minuet",
+                                 "level": "timeSensitive", "sound": sound, **({"call": "1"} if call else {}),
                                  # 通知左邊的大圖換成 AA STAFF 圖示（iOS 15 以上；右下角仍有小 Bark 標誌）
                                  "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png",
                                  # 點通知直接開 AA STAFF 的航班資訊頁（App 登記了 aastaff:// 網址）
@@ -4976,9 +4977,11 @@ def _push_departures(flights: list, prev: dict, today: str) -> tuple:
                 hit = [t for t in _PUSH_NEAR if left <= t and t not in done]
                 if hit:
                     gate = gate_of.get(nid)
+                    last = min(t for t in _PUSH_NEAR if left <= t) == min(_PUSH_NEAR)   # 最後一次（10 分）用鬧鈴連響
                     near[nid] = ((f"{no} {max(1, round(left))} 分鐘後落地",
                                   "・".join(x for x in (f"ETA {_push_hm(eta)}", gate and f"GATE {gate}",
-                                                        f"{leg.get('origin') or '?'} → TPE") if x)),
+                                                        f"{leg.get('origin') or '?'} → TPE") if x),
+                                  "alarm" if last else "glass", last),
                                  sorted(set(done) | {t for t in _PUSH_NEAR if left <= t}, reverse=True))
     return out, near
 
@@ -5028,13 +5031,13 @@ def push_check():
     departed, near = _push_departures(pinned, prev, today)
     # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
     fl_of = {f["notion_id"]: f.get("flight", "") for f in pinned}
-    msgs = [] if first_run else _push_diff(pinned, prev, digests) + \
-        [(m[0], m[1], fl_of.get(nid, "")) for nid, m in departed.items() if m] + \
-        [(m[0][0], m[0][1], fl_of.get(nid, "")) for nid, m in near.items() if m[0]]
+    msgs = [] if first_run else [(*m, "bell", False) for m in _push_diff(pinned, prev, digests)] + \
+        [(m[0], m[1], fl_of.get(nid, ""), "bell", False) for nid, m in departed.items() if m] + \
+        [(m[0][0], m[0][1], fl_of.get(nid, ""), m[0][2], m[0][3]) for nid, m in near.items() if m[0]]
     sent = 0
     if not dry:
-        for title, body, fl in msgs:
-            sent += _push_bark(title, body, fl)
+        for title, body, fl, snd, call in msgs:
+            sent += _push_bark(title, body, fl, snd, call)
 
     new_flights = {}
     for f in flights:
@@ -5054,7 +5057,7 @@ def push_check():
         _push_state_save({"date": today, "flights": new_flights})
     return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
                     "pinned": sorted(pins),
-                    "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
+                    "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl, "sound": sd} for t, b, fl, sd, _c in msgs],
                     "sent": sent, "dry": dry})
 
 
@@ -5064,7 +5067,9 @@ def push_test():
     if not token or not hmac.compare_digest(request.args.get("token", ""), token):
         return jsonify({"error": "unauthorized"}), 401
     fl = request.args.get("flight", "").strip()[:32]   # &flight=AK177/177：測試點通知開到該班詳情
-    ok = _push_bark(f"AA STAFF 推播測試 {fl}".strip(), "點這則會開到該班的需求與詳情" if fl else "收到這則就代表推播設定成功", fl)
+    snd = request.args.get("sound", "bell").strip()[:40] or "bell"   # &sound=alarm&call=1：試聽鈴聲
+    ok = _push_bark(f"AA STAFF 推播測試 {fl}".strip(), "點這則會開到該班的需求與詳情" if fl else "收到這則就代表推播設定成功",
+                    fl, snd, request.args.get("call") == "1")
     return jsonify({"ok": ok, "bark_key_set": bool(os.environ.get("BARK_KEY"))})
 
 # ── 簽證查詢（資料來自 TravelDoc 公開網站，自己的頁面 /visa 顯示）──────────────────
