@@ -33,7 +33,12 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
 .datebox { flex: 1; position: relative; text-align: center; }
 .date-main { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
 .date-sub { font-size: 0.74rem; font-weight: 600; color: var(--sub); margin-top: 1px; }
-.datebox input { position: absolute; inset: 0; opacity: 0; width: 100%; }
+/* 日期本身就是按鈕：淡紅底框＋月曆圖示，點下去叫出系統日期選擇器（透明的 input 疊在上面接點擊） */
+.datebox { background: rgba(227,27,35,0.07); border: 1.5px solid rgba(227,27,35,0.25); border-radius: 14px; padding: 6px 8px; cursor: pointer; }
+.datebox:active { opacity: 0.6; }
+.date-main { display: inline-flex; align-items: center; gap: 7px; }
+.date-main svg { width: 17px; height: 17px; color: var(--red); flex-shrink: 0; }
+.datebox input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; font-size: 16px; -webkit-appearance: none; appearance: none; }
 .meta { display: flex; justify-content: space-between; align-items: center; margin: 4px 2px 12px; font-size: 0.72rem; color: var(--sub); font-weight: 600; }
 .today-btn { border: 1.5px solid var(--red); background: #fff; color: var(--red); font-weight: 700; font-size: 0.72rem; padding: 4px 12px; border-radius: 100px; }
 .today-btn[hidden] { display: none; }
@@ -88,7 +93,7 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
   <div class="datebar">
     <button class="nav" id="prev" aria-label="Previous day">‹</button>
     <label class="datebox">
-      <div class="date-main" id="date-main"></div>
+      <div class="date-main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="date-main"></span></div>
       <div class="date-sub" id="date-sub"></div>
       <input type="date" id="picker" aria-label="Pick date">
     </label>
@@ -222,7 +227,7 @@ const place = c => `<div class="place"><b>${c}</b><span class="zh">${CITY[c][0]}
 function render() {
   const dt = new Date(parse(cur));
   $('date-main').textContent = fmt(cur);
-  $('date-sub').textContent = DOW[dt.getUTCDay()] + (cur === todayISO() ? ' · Today' : '');
+  $('date-sub').textContent = DOW[dt.getUTCDay()] + (cur === todayISO() ? ' · Today' : '') + ' · Tap to pick date';
   $('picker').value = cur;
   $('today-btn').hidden = cur === todayISO();
 
@@ -290,6 +295,8 @@ const shift = n => { cur = iso(parse(cur) + n * DAY); render(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 $('today-btn').onclick = () => { cur = todayISO(); render(); setTimeout(() => markNow(true), 350); };
+/* 有 showPicker 的瀏覽器直接叫出選擇器（點到框的邊緣也有效） */
+document.querySelector('.datebox').addEventListener('click', e => { const p = $('picker'); if (e.target !== p && p.showPicker) { e.preventDefault(); try { p.showPicker(); } catch (_) {} } });
 $('picker').onchange = e => { if (e.target.value) { cur = e.target.value; render(); } };
 render();
 setTimeout(() => markNow(true), 500); // 等進場動畫跑完再捲到下一班
