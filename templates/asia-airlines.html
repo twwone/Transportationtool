@@ -307,6 +307,36 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 .announce-row-chevron { color:var(--sub); font-size:0.9rem; flex-shrink:0; }
 .announce-row.is-playing .announce-row-chevron { color:var(--accent); }
 
+/* 登機門更改語音廣播：選航班＋填門號，iPhone 內建語音先念中文再念英文 */
+.gc-card { background:var(--surface-soft); border-radius:16px; padding:14px; margin-bottom:16px; display:flex; flex-direction:column; gap:10px; }
+.gc-title { font-size:0.9rem; font-weight:800; display:flex; align-items:center; gap:6px; }
+.gc-title i { color:var(--accent); }
+.gc-row { display:flex; gap:8px; }
+.gc-field { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; }
+.gc-field label { font-size:0.68rem; font-weight:700; color:var(--sub); letter-spacing:.04em; }
+.gc-field select, .gc-field input {
+  font-family:inherit; font-size:16px; font-weight:700; color:var(--text); background:var(--surface);
+  border:1.5px solid var(--border); border-radius:12px; padding:10px 12px; width:100%; min-width:0;
+  -webkit-appearance:none; appearance:none;
+}
+.gc-field select { padding-right:32px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2386868b' stroke-width='2' d='M3 6l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
+.gc-field input { text-transform:uppercase; letter-spacing:1px; }
+.gc-field select:focus, .gc-field input:focus { outline:none; border-color:var(--accent); }
+.gc-gate { flex:0 0 96px; }
+.gc-text { font-size:0.8rem; line-height:1.55; color:var(--text); background:var(--surface); border-radius:12px; padding:10px 12px; white-space:pre-wrap; }
+.gc-text b { color:var(--accent); }
+.gc-text.en { color:var(--sub); }
+.gc-btns { display:flex; gap:8px; }
+.gc-play, .gc-stop {
+  font-family:inherit; font-size:0.9rem; font-weight:700; border:none; border-radius:12px; padding:12px;
+  display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.gc-play { flex:1; background:var(--accent); color:#fff; }
+.gc-play:disabled { opacity:.4; }
+.gc-stop { background:var(--surface); color:var(--text); flex:0 0 88px; }
+.gc-play:active, .gc-stop:active { transform:scale(0.97); }
+.gc-hint { font-size:0.68rem; color:var(--sub); }
+
 .miniplayer {
   position:fixed; left:12px; right:12px; bottom:max(12px, env(safe-area-inset-bottom) + 8px);
   background:var(--surface); border:1.5px solid var(--border); border-radius:18px;
@@ -449,6 +479,7 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
       <div class="detail-title"><i class="bi bi-megaphone-fill"></i> 廣播詞</div>
       <button class="detail-close" onclick="closeAnnounce()"><i class="bi bi-x-lg"></i></button>
     </div>
+    <div id="gcBox"></div>
     <div class="announce-breadcrumb" id="announceBreadcrumb"></div>
     <div class="detail-body" id="announceBody"></div>
   </div>
@@ -1013,10 +1044,12 @@ async function openAnnounce() {
   lockBodyScroll();
   document.getElementById('announceOverlay').classList.add('show');
   if (!_bcStack.length) _bcStack = [{ id: null, title: '廣播詞' }];
+  gcBuild();
   await bcRender();
 }
 
 function closeAnnounce() {
+  gcStop();
   document.getElementById('announceOverlay').classList.remove('show');
   unlockBodyScroll();
 }
@@ -1038,6 +1071,7 @@ async function bcRender() {
   const body  = document.getElementById('announceBody');
   const crumb = document.getElementById('announceBreadcrumb');
   const cur   = _bcStack[_bcStack.length - 1];
+  document.getElementById('gcBox').style.display = _bcStack.length > 1 ? 'none' : '';
 
   crumb.innerHTML = _bcStack.length > 1
     ? `<button class="announce-back" onclick="bcBack()"><i class="bi bi-chevron-left"></i> 上一層</button><span>${_bcStack.map(s => s.title).join(' / ')}</span>`
@@ -1080,6 +1114,141 @@ async function bcRender() {
   } catch (e) {
     body.innerHTML = `<div class="detail-empty"><i class="bi bi-wifi-off"></i><br>${e.message}</div>`;
   }
+}
+
+/* ── 登機門更改語音廣播 ──
+   選今天的航班 → 目的地依「出發班號」自動帶入（Notion 沒有目的地欄位，對照表來自 Flight Schedule 班表）
+   填新登機門 → 廣播詞即時填好 → iPhone 內建語音先念中文再念英文 */
+const GC_CITY = {
+  BKI: ['亞庇', 'Kota Kinabalu'], FUK: ['福岡', 'Fukuoka'], KUL: ['吉隆坡', 'Kuala Lumpur'],
+  KIX: ['大阪', 'Osaka'], DMK: ['曼谷', 'Bangkok'], OKA: ['沖繩', 'Okinawa'],
+  CNX: ['清邁', 'Chiang Mai'], CTS: ['札幌', 'Sapporo'], MNL: ['馬尼拉', 'Manila'],
+};
+// 出發班號 → 目的地（跟 airasia-flight-schedule.html 的班表一致，換季要一起改）
+const GC_DEST = {
+  AK1510: 'FUK', AK1511: 'BKI', AK176: 'KIX', AK177: 'KUL', AK178: 'KIX', AK179: 'KUL',
+  FD230: 'OKA', FD231: 'DMK', FD242: 'CTS', FD243: 'CNX',
+  Z2125: 'MNL', Z2127: 'MNL', Z2129: 'MNL',
+};
+// "Z2128/129" → "Z2129"（斜線後面是出發班號）
+function gcDepNo(flight) {
+  const m = String(flight || '').toUpperCase().match(/^([A-Z0-9]{2})(\d+)(?:\/(\d+))?/);
+  return m ? m[1] + (m[3] || m[2]) : '';
+}
+const gcEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function gcBuild() {
+  const box = document.getElementById('gcBox');
+  const list = _isToday ? _flights.filter(f => f.flight) : [];
+  const prevFlt = document.getElementById('gcFlight')?.value;
+  const prevGate = document.getElementById('gcGate')?.value || '';
+  const prevDest = document.getElementById('gcDest')?.value;
+  // 預設選有登機門異動的那班
+  const chg = list.find(f => _gateChanges[f.flight]);
+  const sel = list.some(f => f.flight === prevFlt) ? prevFlt : (chg || list[0] || {}).flight;
+  const opts = list.map(f => {
+    const code = GC_DEST[gcDepNo(f.flight)];
+    const city = code ? ` → ${GC_CITY[code][0]}` : '';
+    return `<option value="${gcEsc(f.flight)}" ${f.flight === sel ? 'selected' : ''}>${gcEsc(gcDepNo(f.flight))}${city}</option>`;
+  }).join('');
+  const dests = Object.entries(GC_CITY).map(([k, v]) => `<option value="${k}">${v[0]} ${v[1]}</option>`).join('');
+  box.innerHTML = `<div class="gc-card">
+    <div class="gc-title"><i class="bi bi-volume-up-fill"></i> 登機門更改廣播</div>
+    <div class="gc-row">
+      <div class="gc-field"><label>航班</label>
+        <select id="gcFlight" onchange="gcPickFlight()">${opts || '<option value="">今天沒有航班</option>'}</select></div>
+      <div class="gc-field gc-gate"><label>新登機門</label>
+        <input id="gcGate" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="5" placeholder="B5" oninput="gcUpdate()"></div>
+    </div>
+    <div class="gc-field"><label>目的地</label>
+      <select id="gcDest" onchange="gcUpdate()">${dests}</select></div>
+    <div class="gc-text" id="gcZh"></div>
+    <div class="gc-text en" id="gcEn"></div>
+    <div class="gc-btns">
+      <button class="gc-play" id="gcPlay" onclick="gcSpeak()"><i class="bi bi-play-fill"></i> 播放（中文→英文）</button>
+      <button class="gc-stop" onclick="gcStop()"><i class="bi bi-stop-fill"></i> 停止</button>
+    </div>
+    <div class="gc-hint" id="gcHint">先關掉 iPhone 靜音開關，音量開大</div>
+  </div>`;
+  document.getElementById('gcGate').value = prevGate;
+  if (sel === prevFlt && prevDest) document.getElementById('gcDest').value = prevDest;
+  else gcPickFlight(true);
+  gcUpdate();
+}
+
+function gcPickFlight(keepGate) {
+  const flt = document.getElementById('gcFlight').value;
+  const code = GC_DEST[gcDepNo(flt)];
+  if (code) document.getElementById('gcDest').value = code;
+  // 有偵測到登機門異動就直接帶入新門號
+  const chg = _gateChanges[flt];
+  if (chg) document.getElementById('gcGate').value = chg.to;
+  else if (!keepGate) document.getElementById('gcGate').value = '';
+  gcUpdate();
+}
+
+function gcData() {
+  const gate = (document.getElementById('gcGate').value || '').trim().toUpperCase();
+  const city = GC_CITY[document.getElementById('gcDest').value] || ['____', '____'];
+  return { gate, zhCity: city[0], enCity: city[1] };
+}
+
+function gcTexts(d, gZh, gEn) {
+  return {
+    zh: `各位旅客請注意，這是登機門更改通知。如果您是搭乘亞洲航空飛往${d.zhCity}，登機門臨時更改為${gZh}。請您前往${gZh}號登機門候機。感謝您的配合。`,
+    en: `Dear Passengers, this is the gate change announcement. If you are traveling on AirAsia flight to ${d.enCity}, your gate number has been changed to ${gEn}. Please proceed to Gate ${gEn} for your flight. Thank you for your cooperation.`,
+  };
+}
+
+function gcUpdate() {
+  const d = gcData();
+  const g = d.gate ? `<b>${gcEsc(d.gate)}</b>` : '<b>____</b>';
+  const t = gcTexts({ zhCity: `<b>${d.zhCity}</b>`, enCity: `<b>${d.enCity}</b>` }, g, g);
+  document.getElementById('gcZh').innerHTML = t.zh;
+  document.getElementById('gcEn').innerHTML = t.en;
+  document.getElementById('gcPlay').disabled = !d.gate;
+}
+
+// 念門號：一個字一個字念，避免 610 被念成「六百一十」、B12 被念成 "B twelve"
+const GC_ZH_DIGIT = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+const gcSayZh = g => g.split('').map(c => /\d/.test(c) ? GC_ZH_DIGIT[c] : c).join('');
+const gcSayEn = g => g.split('').join(' ');
+
+function gcVoice(langs) {
+  const vs = window.speechSynthesis.getVoices();
+  for (const l of langs) {
+    const v = vs.find(v => v.lang.replace('_', '-').toLowerCase().startsWith(l));
+    if (v) return v;
+  }
+  return null;
+}
+
+function gcSpeak() {
+  const d = gcData();
+  const hint = document.getElementById('gcHint');
+  if (!d.gate) return;
+  if (!window.speechSynthesis) { hint.textContent = '這台裝置不支援語音朗讀'; return; }
+  gcStop();
+  if (!bcAudio.paused) bcAudio.pause();  // 錄音檔在播就先停，免得兩個聲音疊在一起
+  const t = gcTexts(d, gcSayZh(d.gate), gcSayEn(d.gate));
+  const zh = new SpeechSynthesisUtterance(t.zh);
+  zh.lang = 'zh-TW'; zh.voice = gcVoice(['zh-tw', 'zh-hk', 'zh']); zh.rate = 0.9;
+  const en = new SpeechSynthesisUtterance(t.en);
+  en.lang = 'en-US'; en.voice = gcVoice(['en-us', 'en-gb', 'en']); en.rate = 0.88;
+  zh.onstart = () => { hint.textContent = '播放中：中文'; };
+  en.onstart = () => { hint.textContent = '播放中：英文'; };
+  en.onend = () => { hint.textContent = '播放完畢，可再按一次重播'; };
+  en.onerror = zh.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') hint.textContent = '朗讀失敗：' + e.error; };
+  window.speechSynthesis.speak(zh);
+  window.speechSynthesis.speak(en);
+}
+
+function gcStop() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+if (window.speechSynthesis) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
 }
 
 function bcHighlightPlaying(i) {

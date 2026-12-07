@@ -1,4 +1,4 @@
-const CACHE = 'transport-v124';
+const CACHE = 'transport-v125';
 const PRECACHE = ['/', '/mrt', '/static/icon.svg', '/static/manifest.json', '/static/config.js'];
 
 self.addEventListener('install', e => {
