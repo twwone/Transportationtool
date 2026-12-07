@@ -162,6 +162,8 @@ body {
   transition: opacity 0.12s ease; position: relative;
 }
 .seq-list .seq-item:last-child { border-bottom: none; }
+.incident-label { margin-top: 26px; }
+.seq-num.incident { color: var(--accent); }
 .seq-item:active { opacity: 0.55; }
 .seq-num {
   width: 26px; height: 26px; border-radius: 50%;
@@ -561,6 +563,8 @@ body {
         <button class="airline-btn" onclick="selectAirline('Z2',this)">Z2</button>
       </div>
       <div class="seq-list" id="seq-list"></div>
+      <div class="sys-label incident-label">突發狀況</div>
+      <div class="seq-list" id="incident-list"></div>
     </div>
   </div>
 
@@ -968,7 +972,25 @@ function selectAirline(code, btn) {
   renderSeq(code);
 }
 
+// 突發狀況：不在固定登機流程裡，各航空共用同一份廣播詞；Z2 跟登機流程一樣先英文後中文
+const INCIDENTS = [
+  { id: 'time_change', icon: 'bi-clock-history' },
+  { id: 'paging',      icon: 'bi-person-raised-hand' },
+  { id: 'delay',       icon: 'bi-hourglass-split' },
+];
+function renderIncidents(code) {
+  const enFirst = code === 'Z2';
+  const note = enFirst ? '先英文後中文' : '';
+  document.getElementById('incident-list').innerHTML = INCIDENTS.map(it => `
+    <div class="seq-item" onclick='openPanel(${JSON.stringify(it.id)},${JSON.stringify(note)},${enFirst})'>
+      <div class="seq-num incident"><i class="bi ${it.icon}"></i></div>
+      <div class="seq-info"><div class="seq-title">${S[it.id].title}${note ? `<span class="seq-badge">${note}</span>` : ''}</div></div>
+      <div class="seq-arrow">›</div>
+    </div>`).join('');
+}
+
 function renderSeq(code) {
+  renderIncidents(code);
   document.getElementById('seq-list').innerHTML = SEQ[code].map((item, i) => {
     const badge   = item.note ? `<span class="seq-badge">${item.note}</span>` : '';
     const enFirst = !!(item.note && item.note.includes('先英'));
