@@ -1118,7 +1118,7 @@ async function bcRender() {
 
 /* ── 登機門更改語音廣播 ──
    選今天的航班 → 目的地依「出發班號」自動帶入（Notion 沒有目的地欄位，對照表來自 Flight Schedule 班表）
-   填新登機門 → 廣播詞即時填好 → iPhone 內建語音先念中文再念英文 */
+   填新登機門 → 廣播詞即時填好 → 用跟 Notion 錄音同一套 AI 聲音先念中文再念英文（失敗才用 iPhone 內建語音） */
 const GC_CITY = {
   BKI: ['亞庇', 'Kota Kinabalu'], FUK: ['福岡', 'Fukuoka'], KUL: ['吉隆坡', 'Kuala Lumpur'],
   KIX: ['大阪', 'Osaka'], DMK: ['曼谷', 'Bangkok'], OKA: ['沖繩', 'Okinawa'],
@@ -1168,7 +1168,7 @@ function gcBuild() {
       <button class="gc-play" id="gcPlay" onclick="gcSpeak()"><i class="bi bi-play-fill"></i> 播放（中文→英文）</button>
       <button class="gc-stop" onclick="gcStop()"><i class="bi bi-stop-fill"></i> 停止</button>
     </div>
-    <div class="gc-hint" id="gcHint">先關掉 iPhone 靜音開關，音量開大</div>
+    <div class="gc-hint" id="gcHint">聲音跟廣播錄音同一套，按播放約 1–2 秒後開始</div>
   </div>`;
   document.getElementById('gcGate').value = prevGate;
   if (sel === prevFlt && prevDest) document.getElementById('gcDest').value = prevDest;
@@ -1207,7 +1207,13 @@ function gcUpdate() {
   document.getElementById('gcZh').innerHTML = t.zh;
   document.getElementById('gcEn').innerHTML = t.en;
   document.getElementById('gcPlay').disabled = !d.gate;
+  // 填好門號停 0.8 秒就先在背景產生語音（瀏覽器快取起來），按播放時幾乎馬上出聲
+  clearTimeout(_gcPrefetchT);
+  if (/^[A-Z]?\d{1,3}[A-Z]?$/.test(d.gate)) _gcPrefetchT = setTimeout(() => {
+    ['zh', 'en'].forEach(l => fetch(gcAudioUrl(l, d)).catch(() => {}));
+  }, 800);
 }
+let _gcPrefetchT = null;
 
 // 念門號：一個字一個字念，避免 610 被念成「六百一十」、B12 被念成 "B twelve"
 const GC_ZH_DIGIT = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -1223,27 +1229,60 @@ function gcVoice(langs) {
   return null;
 }
 
+// 播放：跟 Notion 廣播錄音同一套 AI 聲音（伺服器 edge-tts 產生 mp3），先中文再英文
+// iOS 規定要在點擊當下就呼叫 play()，所以直接給 audio 網址串流，不先 fetch
+const gcAudio = new Audio();
+gcAudio.preload = 'none';
+gcAudio.setAttribute('playsinline', '');
+let _gcQueue = [];
+function gcAudioUrl(lang, d) {
+  return `/api/asia-airlines/gate-change-audio?lang=${lang}&dest=${encodeURIComponent(document.getElementById('gcDest').value)}&gate=${encodeURIComponent(d.gate)}`;
+}
+function gcPlayNext() {
+  const hint = document.getElementById('gcHint');
+  const next = _gcQueue.shift();
+  if (!next) { if (hint) hint.textContent = '播放完畢，可再按一次重播'; return; }
+  if (hint) hint.textContent = next.lang === 'zh' ? '播放中：中文' : '播放中：英文';
+  gcAudio.src = next.url;
+  gcAudio.play().catch(() => gcFallback());
+}
+gcAudio.addEventListener('ended', () => setTimeout(gcPlayNext, _gcQueue.length ? 700 : 0));
+gcAudio.addEventListener('error', () => { if (gcAudio.getAttribute('src')) gcFallback(); });
+
 function gcSpeak() {
   const d = gcData();
-  const hint = document.getElementById('gcHint');
   if (!d.gate) return;
-  if (!window.speechSynthesis) { hint.textContent = '這台裝置不支援語音朗讀'; return; }
   gcStop();
   if (!bcAudio.paused) bcAudio.pause();  // 錄音檔在播就先停，免得兩個聲音疊在一起
+  document.getElementById('gcHint').textContent = '產生語音中…';
+  _gcQueue = [{ lang: 'zh', url: gcAudioUrl('zh', d) }, { lang: 'en', url: gcAudioUrl('en', d) }];
+  gcPlayNext();
+}
+
+// 伺服器語音失敗（沒網路、微軟擋掉）就改用 iPhone 內建語音
+function gcFallback() {
+  const d = gcData();
+  const hint = document.getElementById('gcHint');
+  _gcQueue = [];
+  gcAudio.removeAttribute('src');
+  if (!window.speechSynthesis) { hint.textContent = '語音產生失敗，這台裝置也不支援內建朗讀'; return; }
   const t = gcTexts(d, gcSayZh(d.gate), gcSayEn(d.gate));
   const zh = new SpeechSynthesisUtterance(t.zh);
   zh.lang = 'zh-TW'; zh.voice = gcVoice(['zh-tw', 'zh-hk', 'zh']); zh.rate = 0.9;
   const en = new SpeechSynthesisUtterance(t.en);
-  en.lang = 'en-US'; en.voice = gcVoice(['en-us', 'en-gb', 'en']); en.rate = 0.88;
-  zh.onstart = () => { hint.textContent = '播放中：中文'; };
-  en.onstart = () => { hint.textContent = '播放中：英文'; };
+  en.lang = 'en-GB'; en.voice = gcVoice(['en-gb', 'en-us', 'en']); en.rate = 0.88;
+  zh.onstart = () => { hint.textContent = '網路語音失敗，改用內建語音：中文'; };
+  en.onstart = () => { hint.textContent = '網路語音失敗，改用內建語音：英文'; };
   en.onend = () => { hint.textContent = '播放完畢，可再按一次重播'; };
-  en.onerror = zh.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') hint.textContent = '朗讀失敗：' + e.error; };
+  window.speechSynthesis.cancel();
   window.speechSynthesis.speak(zh);
   window.speechSynthesis.speak(en);
 }
 
 function gcStop() {
+  _gcQueue = [];
+  gcAudio.pause();
+  gcAudio.removeAttribute('src');
   if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 if (window.speechSynthesis) {

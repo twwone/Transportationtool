@@ -3959,6 +3959,61 @@ def _asiaair_build_summary(notion_id: str):
     return summary, None
 
 
+# ── 登機門更改語音廣播：跟 Notion 廣播錄音同一套微軟 AI 聲音（edge-tts，免費、非官方管道）──
+# 英文經聲紋比對確定是 en-GB-SoniaNeural；中文候選 HsiaoChen／HsiaoYu，待使用者試聽決定
+# 只接受「目的地代碼＋門號」在伺服器組廣播詞，不開放任意文字，避免被拿去當免費 TTS
+GC_VOICES = {"zh": "zh-TW-HsiaoChenNeural", "en": "en-GB-SoniaNeural"}
+GC_CITY = {
+    "BKI": ("亞庇", "Kota Kinabalu"), "FUK": ("福岡", "Fukuoka"), "KUL": ("吉隆坡", "Kuala Lumpur"),
+    "KIX": ("大阪", "Osaka"), "DMK": ("曼谷", "Bangkok"), "OKA": ("沖繩", "Okinawa"),
+    "CNX": ("清邁", "Chiang Mai"), "CTS": ("札幌", "Sapporo"), "MNL": ("馬尼拉", "Manila"),
+}
+_GC_ZH_DIGIT = "零一二三四五六七八九"
+
+
+def _gc_text(lang: str, dest: str, gate: str) -> str:
+    zh_city, en_city = GC_CITY[dest]
+    if lang == "zh":
+        g = "".join(_GC_ZH_DIGIT[int(c)] if c.isdigit() else c for c in gate)  # 610 念「六一零」
+        return (f"各位旅客請注意，這是登機門更改通知。如果您是搭乘亞洲航空飛往{zh_city}，"
+                f"登機門臨時更改為{g}。請您前往{g}號登機門候機。感謝您的配合。")
+    g = " ".join(gate)  # B12 念 "B 1 2"
+    return (f"Dear Passengers, this is the gate change announcement. If you are traveling on AirAsia flight to "
+            f"{en_city}, your gate number has been changed to {g}. Please proceed to Gate {g} for your flight. "
+            f"Thank you for your cooperation.")
+
+
+@app.route("/api/asia-airlines/gate-change-audio")
+def asia_airlines_gate_change_audio():
+    lang = request.args.get("lang", "zh")
+    dest = (request.args.get("dest") or "").upper()
+    gate = (request.args.get("gate") or "").upper().strip()
+    voice = request.args.get("voice") or GC_VOICES.get(lang)
+    if lang not in GC_VOICES or dest not in GC_CITY or not _re.fullmatch(r"[A-Z]?\d{1,3}[A-Z]?", gate):
+        return jsonify({"error": "參數錯誤"}), 400
+    if voice not in ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "en-GB-SoniaNeural"):
+        return jsonify({"error": "不支援的聲音"}), 400
+    try:
+        import asyncio
+        import edge_tts
+
+        async def _gen() -> bytes:
+            buf = bytearray()
+            async for chunk in edge_tts.Communicate(_gc_text(lang, dest, gate), voice).stream():
+                if chunk["type"] == "audio":
+                    buf += chunk["data"]
+            return bytes(buf)
+
+        audio = asyncio.run(_gen())
+        if not audio:
+            raise RuntimeError("沒有收到語音")
+    except Exception as e:
+        return jsonify({"error": f"語音產生失敗：{e}"}), 502
+    # 同樣的目的地＋門號產生的聲音都一樣，讓 Vercel CDN 快取一天
+    return app.response_class(audio, mimetype="audio/mpeg",
+                              headers={"Cache-Control": "public, max-age=86400, s-maxage=86400"})
+
+
 @app.route("/api/asia-airlines/summary/<notion_id>")
 def asia_airlines_summary_api(notion_id):
     if not _NOTION_ID_RE.match(notion_id):
