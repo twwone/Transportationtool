@@ -1055,7 +1055,6 @@ async function openAnnounce() {
 }
 
 function closeAnnounce() {
-  gcStop();
   document.getElementById('announceOverlay').classList.remove('show');
   unlockBodyScroll();
 }
@@ -1077,7 +1076,6 @@ async function bcRender() {
   const body  = document.getElementById('announceBody');
   const crumb = document.getElementById('announceBreadcrumb');
   const cur   = _bcStack[_bcStack.length - 1];
-  gcStop();
 
   crumb.innerHTML = _bcStack.length > 1
     ? `<button class="announce-back" onclick="bcBack()"><i class="bi bi-chevron-left"></i> 上一層</button><span>${_bcStack.map(s => s.title).join(' / ')}</span>`
@@ -1153,7 +1151,6 @@ function gcToggle(force) {
   card.classList.toggle('gc-open', _gcOpen);
   card.querySelector('.gc-toggle').setAttribute('aria-expanded', _gcOpen);
   if (_gcOpen) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'end' }), 260);
-  else gcStop();
 }
 const _gcGateMemo = {};  // 各目的地填過的門號，切來切去不用重打
 // 從目前路徑找目的地：「AK / KUL」「FD / FD CNX」「D7 / D7 KIX」；Z2 只飛馬尼拉，沒有分目的地資料夾
@@ -1245,42 +1242,32 @@ function gcVoice(langs) {
   return null;
 }
 
-// 播放：跟 Notion 廣播錄音同一套 AI 聲音（伺服器 edge-tts 產生 mp3），先中文再英文
-// iOS 規定要在點擊當下就呼叫 play()，所以直接給 audio 網址串流，不先 fetch
-const gcAudio = new Audio();
-gcAudio.preload = 'none';
-gcAudio.setAttribute('playsinline', '');
-let _gcQueue = [];
+// 播放：跟 Notion 廣播錄音同一套 AI 聲音（伺服器 edge-tts 產生中文接英文的 mp3）
+// 走錄音檔的播放器，所以一樣能背景播放、鎖螢幕控制；iOS 規定點擊當下就要 play()，所以直接給網址串流
 function gcAudioUrl(lang, d) {
   return `/api/asia-airlines/gate-change-audio?lang=${lang}&dest=${encodeURIComponent(_gcDest)}&gate=${encodeURIComponent(d.gate)}`;
 }
-function gcPlayNext() {
-  const hint = document.getElementById('gcHint');
-  const next = _gcQueue.shift();
-  if (!next) { if (hint) hint.textContent = '播放完畢，可再按一次重播'; return; }
-  if (hint) hint.textContent = '播放中（中文→英文）';
-  gcAudio.src = next.url;
-  gcAudio.play().catch(() => gcFallback());
-}
-gcAudio.addEventListener('ended', gcPlayNext);
-gcAudio.addEventListener('error', () => { if (gcAudio.getAttribute('src')) gcFallback(); });
-
 function gcSpeak() {
   const d = gcData();
   if (!d.gate) return;
-  gcStop();
-  if (!bcAudio.paused) bcAudio.pause();  // 錄音檔在播就先停，免得兩個聲音疊在一起
-  document.getElementById('gcHint').textContent = '產生語音中…';
-  _gcQueue = [{ lang: 'both', url: gcAudioUrl('both', d) }];  // 伺服器已把中英文接成一個檔，中間只停約 0.45 秒
-  gcPlayNext();
+  const city = GC_CITY[_gcDest] || ['', ''];
+  bcStartTrack({ gc: true, gate: d.gate, dest: _gcDest, url: gcAudioUrl('both', d), label: '登機門更改廣播', title: `${city[0]} · Gate ${d.gate}` });
+  const hint = document.getElementById('gcHint');
+  if (hint) hint.textContent = '播放中，可以切到其他 App 或鎖螢幕，下方播放器可暫停';
 }
+bcAudio.addEventListener('ended', () => {
+  const hint = document.getElementById('gcHint');
+  if (_bcNowPlaying?.gc && hint) hint.textContent = '播放完畢，可再按一次重播';
+});
 
 // 伺服器語音失敗（沒網路、微軟擋掉）就改用 iPhone 內建語音
 function gcFallback() {
-  const d = gcData();
-  const hint = document.getElementById('gcHint');
-  _gcQueue = [];
-  gcAudio.removeAttribute('src');
+  // 用播放當下記下的門號／目的地（使用者可能已經切到別層，門號欄不在畫面上）
+  const it = _bcNowPlaying?.gc ? _bcNowPlaying : null;
+  const city = GC_CITY[it ? it.dest : _gcDest] || ['____', '____'];
+  const d = it ? { gate: it.gate, zhCity: city[0], enCity: city[1] } : gcData();
+  const hint = document.getElementById('gcHint') || { set textContent(v) {} };
+  stopMiniPlayer();
   if (!window.speechSynthesis) { hint.textContent = '語音產生失敗，這台裝置也不支援內建朗讀'; return; }
   const t = gcTexts(d, gcSayZh(d.gate), gcSayEn(d.gate));
   const zh = new SpeechSynthesisUtterance(t.zh);
@@ -1295,11 +1282,15 @@ function gcFallback() {
   window.speechSynthesis.speak(en);
 }
 
-function gcStop() {
-  _gcQueue = [];
-  gcAudio.pause();
-  gcAudio.removeAttribute('src');
+function gcCancelSpeech() {
   if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+// 停止鍵：只停登機門廣播，不動正在播的錄音檔
+function gcStop() {
+  gcCancelSpeech();
+  if (_bcNowPlaying?.gc) stopMiniPlayer();
+  const hint = document.getElementById('gcHint');
+  if (hint) hint.textContent = '已停止';
 }
 if (window.speechSynthesis) {
   window.speechSynthesis.getVoices();
@@ -1315,10 +1306,18 @@ function bcHighlightPlaying(i) {
 function bcPlay(i) {
   const it = _bcCurrentTracks[i];
   if (!it) return;
+  bcStartTrack(it);
+  bcHighlightPlaying(i);
+}
+
+// 錄音檔和登機門更改廣播共用同一個 <audio>＋迷你播放器＋Media Session，切到背景或鎖螢幕都能繼續播
+function bcStartTrack(it) {
+  gcCancelSpeech();
   _bcNowPlaying = it;
   bcAudio.src = it.url;
-  bcAudio.play().catch(() => {});
-  bcHighlightPlaying(i);
+  // 失敗時 error 事件和 play() 的 reject 都會來，只讓還在播這一筆的那次改用內建語音
+  bcAudio.play().catch(() => { if (it.gc && _bcNowPlaying === it) gcFallback(); });
+  if (!it.gc) document.querySelectorAll('.announce-row').forEach(el => el.classList.remove('is-playing'));
 
   document.getElementById('miniPlayerLabel').textContent = it.label;
   document.getElementById('miniPlayerTitle').textContent = it.title;
@@ -1419,6 +1418,7 @@ bcSeekEl.addEventListener('input', () => {
 /* 網址失效或連不上時畫面不能停在播放狀態；清掉播放器時移除 src 也會觸發，要排除 */
 bcAudio.addEventListener('error', () => {
   if (!bcAudio.getAttribute('src')) return;
+  if (_bcNowPlaying?.gc) { gcFallback(); return; }
   document.getElementById('miniPlayerIcon').className = 'bi bi-play-fill';
   document.getElementById('miniPlayerTitle').textContent = '播放失敗，請關閉面板後重新開啟廣播詞再試';
 });
