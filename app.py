@@ -3960,7 +3960,7 @@ def _asiaair_build_summary(notion_id: str):
 
 
 # ── 登機門更改語音廣播：跟 Notion 廣播錄音同一套微軟 AI 聲音（edge-tts，免費、非官方管道）──
-# 英文經聲紋比對確定是 en-GB-SoniaNeural；中文候選 HsiaoChen／HsiaoYu，待使用者試聽決定
+# 英文經聲紋比對確定是 en-GB-SoniaNeural；中文 zh-TW-HsiaoChenNeural 是使用者試聽原錄音後選定（2026-12-07）
 # 只接受「目的地代碼＋門號」在伺服器組廣播詞，不開放任意文字，避免被拿去當免費 TTS
 GC_VOICES = {"zh": "zh-TW-HsiaoChenNeural", "en": "en-GB-SoniaNeural"}
 GC_CITY = {
