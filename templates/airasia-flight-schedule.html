@@ -263,30 +263,31 @@ function render() {
   markNow();
 }
 
-/* ── 今天：標出下一班、已關櫃變淡（每 30 秒更新，不重畫列表） ── */
+/* ── 今天：報到中的每一班都標 NOW；都沒有在報到才標下一班 NEXT；已關櫃變淡（每 30 秒更新，不重畫列表） ── */
 const nowMin = () => { const t = new Date(Date.now() + 8 * 3600e3); return t.getUTCHours() * 60 + t.getUTCMinutes(); };
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 function markNow(scroll) {
   const cards = [...document.querySelectorAll('#list .fl')];
   const isToday = cur === todayISO(), now = nowMin();
+  const live = isToday ? cards.filter(c => +c.dataset.open <= now && now < +c.dataset.close) : [];
   let next = null;
-  if (isToday) for (const c of cards) {
-    if (+c.dataset.close > now && (!next || +c.dataset.close < +next.dataset.close)) next = c;
+  if (isToday && !live.length) for (const c of cards) {
+    if (+c.dataset.open > now && (!next || +c.dataset.open < +next.dataset.open)) next = c;
   }
   for (const c of cards) {
     const open = +c.dataset.open, close = +c.dataset.close;
-    const past = isToday && close <= now, isNext = c === next;
+    const past = isToday && close <= now, isLive = live.includes(c), isNext = c === next;
     c.classList.toggle('past', past);
-    c.classList.toggle('next', isNext);
+    c.classList.toggle('next', isLive || isNext);
     const tag = c.querySelector('.tag');
-    tag.hidden = !(past || isNext);
-    tag.className = 'tag ' + (isNext ? 't-next' : 't-past');
-    tag.textContent = isNext ? 'NEXT' : 'CLOSED';
-    c.querySelector('.status').textContent = !isNext ? ''
-      : now < open ? `Check-in opens in ${dur(open - now)}`
-      : `Check-in open · closes in ${dur(close - now)}`;
+    tag.hidden = !(past || isLive || isNext);
+    tag.className = 'tag ' + (isLive || isNext ? 't-next' : 't-past');
+    tag.textContent = isLive ? 'NOW' : isNext ? 'NEXT' : 'CLOSED';
+    c.querySelector('.status').textContent = isLive ? `Check-in open · closes in ${dur(close - now)}`
+      : isNext ? `Check-in opens in ${dur(open - now)}` : '';
   }
-  if (scroll && next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const first = live[0] || next;
+  if (scroll && first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 setInterval(() => { if (!document.hidden) markNow(); }, 30e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) markNow(); });
@@ -299,7 +300,7 @@ $('today-btn').onclick = () => { cur = todayISO(); render(); setTimeout(() => ma
 document.querySelector('.datebox').addEventListener('click', e => { const p = $('picker'); if (e.target !== p && p.showPicker) { e.preventDefault(); try { p.showPicker(); } catch (_) {} } });
 $('picker').onchange = e => { if (e.target.value) { cur = e.target.value; render(); } };
 render();
-setTimeout(() => markNow(true), 500); // 等進場動畫跑完再捲到下一班
+setTimeout(() => markNow(true), 500); // 等進場動畫跑完再捲到第一個報到中（沒有就下一班）
 </script>
 </body>
 </html>
