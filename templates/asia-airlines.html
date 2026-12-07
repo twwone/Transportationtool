@@ -1226,7 +1226,7 @@ function gcUpdate() {
   // 填好門號停 0.8 秒就先在背景產生語音（瀏覽器快取起來），按播放時幾乎馬上出聲
   clearTimeout(_gcPrefetchT);
   if (/^[A-Z]?\d{1,3}[A-Z]?$/.test(d.gate)) _gcPrefetchT = setTimeout(() => {
-    ['zh', 'en'].forEach(l => fetch(gcAudioUrl(l, d)).catch(() => {}));
+    fetch(gcAudioUrl('both', d)).catch(() => {});
   }, 800);
 }
 let _gcPrefetchT = null;
@@ -1258,11 +1258,11 @@ function gcPlayNext() {
   const hint = document.getElementById('gcHint');
   const next = _gcQueue.shift();
   if (!next) { if (hint) hint.textContent = '播放完畢，可再按一次重播'; return; }
-  if (hint) hint.textContent = next.lang === 'zh' ? '播放中：中文' : '播放中：英文';
+  if (hint) hint.textContent = '播放中（中文→英文）';
   gcAudio.src = next.url;
   gcAudio.play().catch(() => gcFallback());
 }
-gcAudio.addEventListener('ended', () => setTimeout(gcPlayNext, _gcQueue.length ? 700 : 0));
+gcAudio.addEventListener('ended', gcPlayNext);
 gcAudio.addEventListener('error', () => { if (gcAudio.getAttribute('src')) gcFallback(); });
 
 function gcSpeak() {
@@ -1271,7 +1271,7 @@ function gcSpeak() {
   gcStop();
   if (!bcAudio.paused) bcAudio.pause();  // 錄音檔在播就先停，免得兩個聲音疊在一起
   document.getElementById('gcHint').textContent = '產生語音中…';
-  _gcQueue = [{ lang: 'zh', url: gcAudioUrl('zh', d) }, { lang: 'en', url: gcAudioUrl('en', d) }];
+  _gcQueue = [{ lang: 'both', url: gcAudioUrl('both', d) }];  // 伺服器已把中英文接成一個檔，中間只停約 0.45 秒
   gcPlayNext();
 }
 

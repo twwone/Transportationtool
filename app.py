@@ -3961,7 +3961,7 @@ def _asiaair_build_summary(notion_id: str):
 
 # ── 登機門更改語音廣播：跟 Notion 廣播錄音同一套微軟 AI 聲音（edge-tts，免費、非官方管道）──
 # 英文經聲紋比對確定是 en-GB-SoniaNeural；中文 zh-TW-HsiaoChenNeural 是使用者試聽原錄音後選定（2026-12-07）
-# 只接受「目的地代碼＋門號」在伺服器組廣播詞，不開放任意文字，避免被拿去當免費 TTS
+# lang=both（預設）回傳中文接英文的單一 mp3；只接受「目的地代碼＋門號」在伺服器組廣播詞，不開放任意文字，避免被拿去當免費 TTS
 GC_VOICES = {"zh": "zh-TW-HsiaoChenNeural", "en": "en-GB-SoniaNeural"}
 GC_CITY = {
     "BKI": ("亞庇", "Kota Kinabalu"), "FUK": ("福岡", "Fukuoka"), "KUL": ("吉隆坡", "Kuala Lumpur"),
@@ -3985,28 +3985,35 @@ def _gc_text(lang: str, dest: str, gate: str) -> str:
 
 @app.route("/api/asia-airlines/gate-change-audio")
 def asia_airlines_gate_change_audio():
-    lang = request.args.get("lang", "zh")
+    lang = request.args.get("lang", "both")
     dest = (request.args.get("dest") or "").upper()
     gate = (request.args.get("gate") or "").upper().strip()
-    voice = request.args.get("voice") or GC_VOICES.get(lang)
-    if lang not in GC_VOICES or dest not in GC_CITY or not _re.fullmatch(r"[A-Z]?\d{1,3}[A-Z]?", gate):
+    if lang not in ("zh", "en", "both") or dest not in GC_CITY or not _re.fullmatch(r"[A-Z]?\d{1,3}[A-Z]?", gate):
         return jsonify({"error": "參數錯誤"}), 400
-    if voice not in ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "en-GB-SoniaNeural"):
-        return jsonify({"error": "不支援的聲音"}), 400
     try:
         import asyncio
         import edge_tts
 
-        async def _gen() -> bytes:
+        async def _one(l: str) -> bytes:
             buf = bytearray()
-            async for chunk in edge_tts.Communicate(_gc_text(lang, dest, gate), voice).stream():
+            async for chunk in edge_tts.Communicate(_gc_text(l, dest, gate), GC_VOICES[l]).stream():
                 if chunk["type"] == "audio":
                     buf += chunk["data"]
+            if not buf:
+                raise RuntimeError("沒有收到語音")
             return bytes(buf)
 
+        async def _gen() -> bytes:
+            if lang != "both":
+                return await _one(lang)
+            zh, en = await asyncio.gather(_one("zh"), _one("en"))
+            # 中英文接成一個檔，中間不用換檔載入；中文結尾固定約 0.78 秒靜音，切掉 22 個影格（0.53 秒）
+            # 讓中英文之間只停約 0.45 秒。edge-tts 輸出是 24kHz 48kbps 單聲道，每個影格固定 144 bytes、24 毫秒
+            if len(zh) % 144 == 0 and len(zh) > 144 * 60:
+                zh = zh[:-144 * 22]
+            return zh + en
+
         audio = asyncio.run(_gen())
-        if not audio:
-            raise RuntimeError("沒有收到語音")
     except Exception as e:
         return jsonify({"error": f"語音產生失敗：{e}"}), 502
     # 同樣的目的地＋門號產生的聲音都一樣，讓 Vercel CDN 快取一天
