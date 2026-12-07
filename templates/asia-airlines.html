@@ -322,7 +322,14 @@ html.has-miniplayer .detail-body { padding-bottom: calc(var(--miniplayer-space, 
 .gc-field select { padding-right:32px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2386868b' stroke-width='2' d='M3 6l5 5 5-5'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
 .gc-field input { text-transform:uppercase; letter-spacing:1px; }
 .gc-field select:focus, .gc-field input:focus { outline:none; border-color:var(--accent); }
-.gc-bottom { margin:16px 0 0; }
+.gc-bottom { margin:16px 0 0; gap:0; }
+.gc-toggle { background:none; border:none; padding:0; width:100%; font-family:inherit; color:var(--text); text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.gc-chev { color:var(--sub); font-size:0.85rem; margin-left:8px; transition:transform 0.25s cubic-bezier(0.22,1,0.36,1); }
+.gc-open .gc-chev { transform:rotate(180deg); }
+.gc-panel { display:grid; grid-template-rows:0fr; transition:grid-template-rows 0.28s cubic-bezier(0.22,1,0.36,1); }
+.gc-open .gc-panel { grid-template-rows:1fr; }
+.gc-panel-in { overflow:hidden; display:flex; flex-direction:column; gap:10px; min-height:0; }
+.gc-open .gc-panel-in { padding-top:12px; }
 .gc-city { margin-left:auto; font-size:0.75rem; font-weight:700; color:var(--accent); background:var(--accent-soft); padding:3px 9px; border-radius:8px; }
 .gc-text { font-size:0.8rem; line-height:1.55; color:var(--text); background:var(--surface); border-radius:12px; padding:10px 12px; white-space:pre-wrap; }
 .gc-text b { color:var(--accent); }
@@ -1138,6 +1145,16 @@ function gcDepNo(flight) {
 const gcEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let _gcDest = '';
+let _gcOpen = false;  // 預設收起；展開狀態在各目的地之間沿用
+function gcToggle(force) {
+  const card = document.getElementById('gcCard');
+  if (!card) return;
+  _gcOpen = typeof force === 'boolean' ? force : !_gcOpen;
+  card.classList.toggle('gc-open', _gcOpen);
+  card.querySelector('.gc-toggle').setAttribute('aria-expanded', _gcOpen);
+  if (_gcOpen) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'end' }), 260);
+  else gcStop();
+}
 const _gcGateMemo = {};  // 各目的地填過的門號，切來切去不用重打
 // 從目前路徑找目的地：「AK / KUL」「FD / FD CNX」「D7 / D7 KIX」；Z2 只飛馬尼拉，沒有分目的地資料夾
 function gcDestFromStack() {
@@ -1153,8 +1170,12 @@ function gcCardHtml() {
   _gcDest = gcDestFromStack();
   if (!_gcDest) return '';
   const city = GC_CITY[_gcDest];
-  return `<div class="gc-card gc-bottom">
-    <div class="gc-title"><i class="bi bi-volume-up-fill"></i> 登機門更改廣播<span class="gc-city">${city[0]} ${city[1]}</span></div>
+  return `<div class="gc-card gc-bottom ${_gcOpen ? 'gc-open' : ''}" id="gcCard">
+    <button class="gc-title gc-toggle" onclick="gcToggle()" aria-expanded="${_gcOpen}">
+      <i class="bi bi-volume-up-fill"></i> 登機門更改廣播<span class="gc-city">${city[0]} ${city[1]}</span>
+      <i class="bi bi-chevron-down gc-chev"></i>
+    </button>
+    <div class="gc-panel"><div class="gc-panel-in">
     <div class="gc-row">
       <div class="gc-field"><label>新登機門</label>
         <input id="gcGate" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="5" placeholder="例如 B5" oninput="gcUpdate()"></div>
@@ -1166,6 +1187,7 @@ function gcCardHtml() {
       <button class="gc-stop" onclick="gcStop()"><i class="bi bi-stop-fill"></i> 停止</button>
     </div>
     <div class="gc-hint" id="gcHint">填好門號就能播放，聲音跟上面的廣播錄音同一套</div>
+    </div></div>
   </div>`;
 }
 
@@ -1176,6 +1198,8 @@ function gcInit() {
   const chg = _isToday && _flights.find(f => GC_DEST[gcDepNo(f.flight)] === _gcDest && _gateChanges[f.flight]);
   input.value = _gcGateMemo[_gcDest] || (chg ? _gateChanges[chg.flight].to : '');
   gcUpdate();
+  // 偵測到登機門異動就自動展開，不用再點
+  if (chg && !_gcOpen) { _gcOpen = true; document.getElementById('gcCard').classList.add('gc-open'); }
 }
 
 function gcData() {
