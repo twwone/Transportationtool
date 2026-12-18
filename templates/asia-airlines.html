@@ -546,6 +546,7 @@ function getSyncId() { return PIN_SYNC_ID; }
 let _flights   = [];
 let _pinned    = new Set();
 let _loadTimer = null;
+let _flightsAt = 0;  // 上次成功抓到航班的時間，切回前景時判斷要不要補抓
 let _viewDate  = null;   // null = 今天（由伺服器判斷），否則是 YYYY-MM-DD
 let _isToday   = true;
 let _prevGates   = {};   // flight -> 上一次刷新的登機門
@@ -980,8 +981,13 @@ function refreshLand() {
     el.innerHTML = info ? info.html : '';
   });
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && _isToday && Date.now() - _fr24At > FR24_MS) loadFr24();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !_isToday) return;
+  /* 背景期間暫停自動刷新，切回前景時超過 30 秒沒更新就立刻補抓一次 */
+  if (Date.now() - _flightsAt > 30000) {
+    if (!_pinSaves) await loadPins();
+    loadFlights(false);
+  } else if (Date.now() - _fr24At > FR24_MS) loadFr24();
 });
 
 async function loadFlights(manual, dateStr) {
@@ -994,6 +1000,7 @@ async function loadFlights(manual, dateStr) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '載入失敗');
     _flights  = data.flights || [];
+    _flightsAt = Date.now();
     _isToday  = data.is_today !== false;
     _isTomorrow = !!data.is_tomorrow;
     _viewDate = _isToday ? null : data.date;
@@ -1020,6 +1027,7 @@ async function loadFlights(manual, dateStr) {
 
     // 只在看「今天」時才需要每 30 秒自動刷新，看歷史資料沒有必要一直打 API
     if (_isToday && !_loadTimer) _loadTimer = setInterval(async () => {
+      if (document.hidden) return;  // 看不到就不打 API，省 Vercel CPU
       if (!_pinSaves) await loadPins();
       loadFlights(false);
     }, 30000);
