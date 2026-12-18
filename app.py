@@ -4993,7 +4993,7 @@ def _push_hm(ts) -> str:
     return _dt.fromtimestamp(ts, _tz(_td(hours=8))).strftime("%H:%M") if ts else "—"
 
 
-def _push_departures(flights: list, prev: dict, today: str) -> tuple:
+def _push_departures(flights: list, prev: dict, today: str, late_skip_all: bool = False) -> tuple:
     """進港航班有沒有從出發地起飛、是不是剩 30 分鐘落地（FR24）。
     回傳 ({notion_id: (標題, 內容) 或 None}, {notion_id: ((標題, 內容) 或 None, 已推過的門檻)})；None = 只記錄不推。
     只查起飛和落地門檻都還沒記錄完、且 STA 在前 10 小時到後 2 小時之間的航班，省 FR24 請求。"""
@@ -5021,7 +5021,8 @@ def _push_departures(flights: list, prev: dict, today: str) -> tuple:
             continue
         old = prev.get(nid, {})
         if not old.get("departed"):
-            if now - leg["atd"] > 30 * 60 and nid in prev:   # 起飛很久之後才釘選的，不補推
+            # 起飛很久之後才釘選（或閒置後剛恢復檢查）的，不補推
+            if now - leg["atd"] > 30 * 60 and (nid in prev or late_skip_all):
                 out[nid] = None
             else:
                 eta = leg.get("eta") or leg.get("sta")
@@ -5062,6 +5063,14 @@ def push_check():
         return jsonify({"error": "unauthorized"}), 401
     dry = request.args.get("dry") == "1"
     today = _asiaair_today()
+
+    # 只推「亞洲航空航班資訊」頁釘選的航班（釘選每天一份，存 KV asiaair:pins:asiaair_default_v1）。
+    # 沒釘選就不抓 Notion、不動狀態，省 Vercel CPU（頁面打開時自己會刷新）
+    pin_data = _kv_get("asiaair:pins:asiaair_default_v1")
+    pins = set(pin_data.get("flights", [])) if isinstance(pin_data, dict) and pin_data.get("date") == today else set()
+    if not pins:
+        return jsonify({"ok": True, "date": today, "idle": True, "pinned": []})
+
     flights, ok = _asiaair_fetch(today)
     if not ok or flights is None:
         return jsonify({"ok": False, "error": "notion"}), 503
@@ -5071,6 +5080,9 @@ def push_check():
 
     first_run = state.get("date") != today
     prev = {} if first_run else state.get("flights", {})
+    # 閒置（沒釘選而跳過）超過 5 分鐘後再開始：這輪只重建欄位比對基準、不推欄位變動，
+    # 避免跳過期間的變動一次全推；起飛／落地倒數看 FR24 即時狀態，照常推
+    baseline = first_run or time.time() - state.get("at", 0) > 5 * 60
 
     # 只有頁面被編輯過（或第一次看到且有內容）才讀內容摘要，省 Notion 請求
     need = [f["notion_id"] for f in flights if f.get("has_detail") and (
@@ -5083,15 +5095,11 @@ def push_check():
                 if d is not None:
                     digests[nid] = d
 
-    # 只推「亞洲航空航班資訊」頁釘選的航班（釘選每天一份，存 KV asiaair:pins:asiaair_default_v1）；
     # 狀態仍記錄全部航班，之後才釘選的航班不會把之前的變動一次補推
-    pin_data = _kv_get("asiaair:pins:asiaair_default_v1")
-    pins = set(pin_data.get("flights", [])) if isinstance(pin_data, dict) and pin_data.get("date") == today else set()
     pinned = [f for f in flights if f.get("flight") in pins]
-    departed, near = _push_departures(pinned, prev, today)
-    # 換日第一次只記錄現況不推，避免一次跳出整天的「新航班」
+    departed, near = _push_departures(pinned, prev, today, late_skip_all=baseline)
     fl_of = {f["notion_id"]: f.get("flight", "") for f in pinned}
-    msgs = [] if first_run else _push_diff(pinned, prev, digests) + \
+    msgs = ([] if baseline else _push_diff(pinned, prev, digests)) + \
         [(m[0], m[1], fl_of.get(nid, "")) for nid, m in departed.items() if m] + \
         [(m[0][0], m[0][1], fl_of.get(nid, "")) for nid, m in near.items() if m[0]]
     sent = 0
@@ -5114,8 +5122,8 @@ def push_check():
             rec["near"] = done
         new_flights[nid] = rec
     if not dry:
-        _push_state_save({"date": today, "flights": new_flights})
-    return jsonify({"ok": True, "date": today, "first_run": first_run, "flights": len(flights),
+        _push_state_save({"date": today, "at": time.time(), "flights": new_flights})
+    return jsonify({"ok": True, "date": today, "first_run": first_run, "baseline": baseline, "flights": len(flights),
                     "pinned": sorted(pins),
                     "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
                     "sent": sent, "dry": dry})
