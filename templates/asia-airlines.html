@@ -601,6 +601,10 @@ async function savePins() {
   _pinSaves--;
 }
 
+/* Status 變 Done 就視同取消釘選；雲端那份由 /api/push/check 推完「Status → Done」通知後清掉，
+   這裡不寫回去，免得搶先清掉而漏推最後一則 */
+function isPinnedNow(f) { return _isToday && f.status !== 'Done' && _pinned.has(f.flight); }
+
 function togglePin(flightNo) {
   if (_pinned.has(flightNo)) _pinned.delete(flightNo);
   else _pinned.add(flightNo);
@@ -611,7 +615,7 @@ function togglePin(flightNo) {
 function fmtTime(t) { return t && t.trim() ? t : '—'; }
 
 function renderCard(f) {
-  const isPinned = _isToday && _pinned.has(f.flight);
+  const isPinned = isPinnedNow(f);
   const status = STATUS_MAP[f.status] || { cls: 'st-wait', label: f.status || '—' };
   const isDone = f.status === 'Done';
   const rmk = (f.rmk || '').trim();
@@ -623,7 +627,7 @@ function renderCard(f) {
   if (f.cgo && f.cgo.toUpperCase() === 'YES') tags.push('<span>貨運</span>');
   if (f.spcl && f.spcl.toUpperCase() === 'YES') tags.push('<span>特殊需求</span>');
 
-  const pinHtml = _isToday
+  const pinHtml = _isToday && !isDone
     ? `<button class="pin-btn ${isPinned ? 'pinned' : ''}" onclick="togglePin('${f.flight}')">
         <i class="bi ${isPinned ? 'bi-pin-fill' : 'bi-pin'}"></i>
       </button>`
@@ -919,8 +923,8 @@ function render() {
   }
   const sorted = [..._flights].sort((a, b) => {
     if (_isToday) {
-      const ap = _pinned.has(a.flight) ? 0 : 1;
-      const bp = _pinned.has(b.flight) ? 0 : 1;
+      const ap = isPinnedNow(a) ? 0 : 1;
+      const bp = isPinnedNow(b) ? 0 : 1;
       if (ap !== bp) return ap - bp;
     }
     return (a.date + a.std).localeCompare(b.date + b.std);

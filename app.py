@@ -5056,6 +5056,20 @@ def _near_done(rec: dict) -> list:
     return [30] if v is True else list(v or [])
 
 
+def _push_unpin_done(flights: list, pins: set, today: str) -> list:
+    """Status 變 Done 的航班自動取消釘選，回傳被取消的班號（同班號有多筆時，全部 Done 才取消）"""
+    active = {f.get("flight") for f in flights if f.get("status") != "Done"}
+    done = {f.get("flight") for f in flights if f.get("status") == "Done"} & pins - active
+    if not done:
+        return []
+    # 寫入前重讀，免得蓋掉這段期間頁面上剛按的釘選
+    data = _kv_get("asiaair:pins:asiaair_default_v1")
+    if isinstance(data, dict) and data.get("date") == today:
+        _kv_set("asiaair:pins:asiaair_default_v1",
+                {"date": today, "flights": [x for x in data.get("flights", []) if x not in done]})
+    return sorted(done)
+
+
 @app.route("/api/push/check")
 def push_check():
     token = os.environ.get("PUSH_CRON_TOKEN", "")
@@ -5123,8 +5137,10 @@ def push_check():
         new_flights[nid] = rec
     if not dry:
         _push_state_save({"date": today, "at": time.time(), "flights": new_flights})
+    # 放在推播之後：最後一則「Status → Done」要先推出去才取消釘選
+    unpinned = [] if dry else _push_unpin_done(flights, pins, today)
     return jsonify({"ok": True, "date": today, "first_run": first_run, "baseline": baseline, "flights": len(flights),
-                    "pinned": sorted(pins),
+                    "pinned": sorted(pins), "unpinned": unpinned,
                     "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
                     "sent": sent, "dry": dry})
 
