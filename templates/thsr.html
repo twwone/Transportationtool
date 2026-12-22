@@ -355,8 +355,10 @@ function renderHealth(h, tasks) {
   box.className = 'card health';
   if (h.fail_count > 0) {
     box.classList.add('bad');
-    $('healthMain').textContent = `查詢失敗（連續 ${h.fail_count} 輪）`;
-    $('healthSub').textContent = h.last_error || '';
+    $('healthMain').textContent = h.fail_kind === 'maintenance'
+      ? '高鐵官網維護中' : `查詢失敗（連續 ${h.fail_count} 輪）`;
+    $('healthSub').textContent = h.fail_kind === 'maintenance'
+      ? `恢復後自動繼續，最後成功查詢：${ago(h.last_ok) || '尚無'}` : (h.last_error || '');
   } else if (h.tg_error) {
     box.classList.add('bad');
     $('healthMain').textContent = 'Telegram 通知送不出去';

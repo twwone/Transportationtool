@@ -2751,6 +2751,10 @@ def _thsr_task_end(task: dict) -> _dt:
     return _dt(y, m, d, hh, mm, tzinfo=_TW)
 
 
+class _ThsrMaintenance(RuntimeError):
+    """高鐵官網維護中：查詢 API 會回 HTTP 200 的維護網頁，而不是 JSON。"""
+
+
 def _thsr_search(origin: str, dest: str, date: str, time_from: str, disc_id: str) -> list:
     """呼叫高鐵時刻表查詢，回傳原始 TrainItem 清單；失敗直接 raise。"""
     r = _requests.post(
@@ -2769,7 +2773,13 @@ def _thsr_search(origin: str, dest: str, date: str, time_from: str, disc_id: str
         },
         timeout=12,
     )
-    body = r.json()
+    try:
+        body = r.json()
+    except ValueError:
+        # 直接比對位元組：維護頁約 2MB 且沒標編碼，用 r.text 會花時間猜編碼
+        if "維護作業".encode() in r.content:
+            raise _ThsrMaintenance("高鐵官網維護中，恢復後自動繼續") from None
+        raise RuntimeError(f"高鐵回傳的不是班次資料（HTTP {r.status_code}）") from None
     if not body.get("success"):
         raise RuntimeError(f"THSR success=false HTTP {r.status_code}")
     return body["data"]["DepartureTable"]["TrainItem"] or []
@@ -3218,13 +3228,16 @@ def thsr_tick():
     health = _kv_get(_THSR_HEALTH_KEY) or {}
     jobs   = [(t, d) for t in tasks for d in t["discounts"]]
 
-    results, errors = {}, []
+    results, errors, maint = {}, [], False
     with ThreadPoolExecutor(max_workers=3) as pool:
         futs = {pool.submit(_thsr_query, t, d): (t, d) for t, d in jobs}
         for f in as_completed(futs):
             t, d = futs[f]
             try:
                 results[(t["id"], d)] = f.result()
+            except _ThsrMaintenance as e:
+                maint = True
+                errors.append(str(e))
             except Exception as e:
                 errors.append(f"{t['origin']}→{t['dest']} {_THSR_DISCOUNTS[d]['name']}: {str(e)[:120]}")
 
@@ -3265,17 +3278,26 @@ def thsr_tick():
     elif sent:
         health.pop("tg_error", None)
     if jobs and len(errors) == len(jobs):
-        health["fail_count"] = health.get("fail_count", 0) + 1
+        kind = "maintenance" if maint else "error"
+        # 維護與故障分開計數，維護結束後若變成真的故障，仍會另外通知
+        same = health.get("fail_kind", kind) == kind
+        health["fail_kind"]  = kind
+        health["fail_count"] = health.get("fail_count", 0) + 1 if same else 1
         health["last_error"] = errors[0]
-        if health["fail_count"] >= _THSR_FAIL_ALERT and not health.get("alerted"):
-            if _thsr_tg(f"高鐵刷票故障：已連續 {health['fail_count']} 輪查詢失敗\n{errors[0]}"):
-                health["alerted"] = True
+        alerted = health.get("alerted") and health.get("alert_kind", kind) == kind
+        if health["fail_count"] >= _THSR_FAIL_ALERT and not alerted:
+            text = ("高鐵官網維護中，暫時查不到優惠\n恢復後會自動繼續監控，並再通知你" if maint else
+                    f"高鐵刷票故障：已連續 {health['fail_count']} 輪查詢失敗\n{errors[0]}")
+            if _thsr_tg(text):
+                health.update({"alerted": True, "alert_kind": kind})
     else:
         if jobs:
             health["last_ok"] = stamp
         if health.get("alerted"):
             _thsr_tg("高鐵刷票已恢復正常")
         health.update({"fail_count": 0, "alerted": False})
+        health.pop("fail_kind", None)
+        health.pop("alert_kind", None)
         if errors:
             health["last_error"] = errors[0]
     _kv_set(_THSR_HEALTH_KEY, health)
