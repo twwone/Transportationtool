@@ -1,0 +1,11 @@
+[Unit]
+Description=tglc gate switch request
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/local/sbin/tglc-gate
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=15
+RuntimeMaxSec=15

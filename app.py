@@ -3260,13 +3260,49 @@ def _thsr_tg_api(method: str, payload: dict) -> dict:
         return {"ok": False, "description": f"{type(e).__name__}: {str(e).replace(token, '***')[:150]}"}
 
 
+# ── tglc 開關：在 Telegram 開關「照片下載器」的網頁入口 ──
+# 網站帳號沒有主機權限，只能把 on/off/status 交給主機的 tglc.socket（見 deploy/oracle/tglc-gate.sh）
+_TGLC_SOCK = "/run/tglc.sock"
+
+
+def _tglc(act: str) -> "bool | None":
+    """執行 on/off/status，回傳目前是否開啟；連不上或失敗回 None。"""
+    import socket
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.settimeout(8)
+            c.connect(_TGLC_SOCK)
+            c.sendall(act.encode() + b"\n")
+            out = c.makefile(encoding="utf-8").readline().strip()
+        return {"on": True, "off": False}.get(out)
+    except OSError as e:
+        app.logger.error(f"_tglc {act}: {type(e).__name__}")
+        return None
+
+
+def _tglc_message(state: "bool | None") -> dict:
+    if state is None:
+        return {"text": "tglc 開關\n讀不到目前狀態，請再試一次",
+                "reply_markup": _thsr_keyboard([[("重新讀取", "cb:tglc:status")]])}
+    return {"text": f"tglc 開關\n照片下載器入口：{'已開啟' if state else '已關閉'}",
+            "reply_markup": _thsr_keyboard([[("關閉入口", "cb:tglc:off") if state else ("開啟入口", "cb:tglc:on")]])}
+
+
 @app.route("/api/thsr/tg-webhook", methods=["POST"])
 def thsr_tg_webhook():
     secret = _thsr_webhook_secret()
     got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     if not secret or not hmac.compare_digest(got, secret):
         return jsonify({"error": "unauthorized"}), 401
-    cq = (request.get_json(silent=True) or {}).get("callback_query") or {}
+    update = request.get_json(silent=True) or {}
+    text_msg = update.get("message") or {}
+    if text_msg:
+        chat_id = str((text_msg.get("chat") or {}).get("id", ""))
+        words = (text_msg.get("text") or "").strip().lower().replace(" ", "")
+        if chat_id == os.environ.get("TELEGRAM_CHAT_ID", "").strip() and words in ("/tglc", "tglc", "tglc開關"):
+            _thsr_tg_api("sendMessage", {"chat_id": chat_id, **_tglc_message(_tglc("status"))})
+        return jsonify({"ok": True})
+    cq = update.get("callback_query") or {}
     msg = cq.get("message") or {}
     chat_id = str((msg.get("chat") or {}).get("id", ""))
     # 只接受自己聊天室按的按鈕
@@ -3274,6 +3310,12 @@ def thsr_tg_webhook():
         return jsonify({"ok": True})
 
     action, _, task_id = (cq.get("data") or "").partition(":")
+    if action == "tglc":
+        state = _tglc(task_id) if task_id in ("on", "off", "status") else None
+        note = "操作失敗，請再試一次" if state is None else "入口已開啟" if state else "入口已關閉"
+        _thsr_tg_api("answerCallbackQuery", {"callback_query_id": cq.get("id"), "text": note})
+        _thsr_tg_api("editMessageText", {"chat_id": chat_id, "message_id": msg.get("message_id"), **_tglc_message(state)})
+        return jsonify({"ok": True})
     if action == "noop":
         _thsr_tg_api("answerCallbackQuery", {"callback_query_id": cq.get("id"), "text": "這個任務已刪除"})
         return jsonify({"ok": True})
@@ -3306,7 +3348,10 @@ def thsr_tg_setup():
     if before and before != url and request.args.get("force") != "1":
         return jsonify({"ok": False, "reason": "bot 已經設定了別的 webhook，未覆蓋", "current": before})
     r = _thsr_tg_api("setWebhook", {"url": url, "secret_token": _thsr_webhook_secret(),
-                                    "allowed_updates": ["callback_query"]})
+                                    "allowed_updates": ["callback_query", "message"]})
+    # 只在自己的聊天室顯示指令選單
+    _thsr_tg_api("setMyCommands", {"commands": [{"command": "tglc", "description": "tglc 開關"}],
+                                   "scope": {"type": "chat", "chat_id": os.environ.get("TELEGRAM_CHAT_ID", "").strip()}})
     return jsonify({"ok": r.get("ok", False), "before": before, "now": url,
                     "detail": r.get("description")})
 
