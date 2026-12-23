@@ -1,0 +1,25 @@
+[Unit]
+Description=Transportationtool (gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=transport
+Group=transport
+WorkingDirectory=/opt/transport/app
+EnvironmentFile=/etc/transport/env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=UTC
+# 快取都在記憶體裡，所以只開 1 個 worker、用執行緒並行
+ExecStart=/opt/transport/venv/bin/gunicorn app:app --bind 127.0.0.1:8080 --workers 1 --threads 12 --timeout 90
+Restart=always
+RestartSec=5
+MemoryMax=1G
+CPUWeight=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/srv/tgdl -/opt/tgdl
+
+[Install]
+WantedBy=multi-user.target

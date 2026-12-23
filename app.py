@@ -1086,6 +1086,54 @@ _ls_eta_lock  = threading.Lock()
 _LS_ETA_TTL   = 60         # 秒；FR24 打太兇會被擋 IP
 
 
+# FR24_SOURCE=live：主機 IP 查不了班號（list.json 回 403）時，改用即時飛行資料。
+# 只有飛行中（與追蹤過、剛落地）的航班有時間；還沒起飛或查不到就留空，不拿別的來源代替。
+_FR24_ICAO = {"AK": "AXM", "D7": "XAX", "FD": "AIQ", "Z2": "APG", "QZ": "AWQ", "XJ": "TAX"}
+_fr24_live_cache: dict = {}   # 航空公司 ICAO -> {"flights": [...], "expires_at": float}
+_fr24_live_ids: dict = {}     # 班號 -> {FR24 航班 id: 最後一次在天上看到的時間}，落地後靠它查 ATA
+_fr24_live_lock = threading.Lock()
+
+
+def _fr24_live_legs(no: str) -> "list | None":
+    """用即時飛行資料湊出跟 _fr24_tpe_legs 同格式的航段；查詢失敗回 None。"""
+    icao = _FR24_ICAO.get(no[:2])
+    if not icao:
+        return None
+    from FlightRadarAPI import FlightRadar24API
+    fr  = FlightRadar24API()
+    now = time.time()
+    with _fr24_live_lock:   # 同一家航空同時只抓一次，其他執行緒等著用快取
+        c = _fr24_live_cache.get(icao)
+        if not c or now >= c["expires_at"]:
+            c = {"flights": fr.get_flights(airline=icao), "expires_at": now + _LS_ETA_TTL}
+            _fr24_live_cache[icao] = c
+        ids = {i: t for i, t in _fr24_live_ids.get(no, {}).items() if now - t < 6 * 3600}
+        for f in c["flights"]:
+            if (f.number or "").upper() == no and f.destination_airport_iata == "TPE":
+                ids[f.id] = now
+        _fr24_live_ids[no] = ids
+
+    class _Id:
+        def __init__(self, fid): self.id = fid
+
+    legs = []
+    for fid in ids:
+        d  = fr.get_flight_details(_Id(fid))
+        ap = d.get("airport") or {}
+        t  = d.get("time") or {}
+        tg = lambda a, b: (t.get(a) or {}).get(b)
+        if not tg("scheduled", "arrival"):
+            continue
+        legs.append({
+            "origin": (((ap.get("origin") or {}).get("code") or {}).get("iata")) or "",
+            "sta": tg("scheduled", "arrival"), "eta": tg("estimated", "arrival"), "ata": tg("real", "arrival"),
+            "std": tg("scheduled", "departure"), "etd": tg("estimated", "departure"), "atd": tg("real", "departure"),
+            "live": bool((d.get("status") or {}).get("live")),
+            "canceled": False,
+        })
+    return legs
+
+
 def _fr24_tpe_legs(no: str, force: bool = False) -> "list | None":
     """FR24 查單一班號，只留目的地 TPE 的航段（時間都是 UNIX 秒）。失敗回 None。
     force：手動刷新略過快取，但 10 秒內抓過就沿用，避免連按被 FR24 擋 IP。"""
@@ -1094,6 +1142,16 @@ def _fr24_tpe_legs(no: str, force: bool = False) -> "list | None":
         c = _ls_eta_cache.get(no)
         if c and now < (c["expires_at"] - _LS_ETA_TTL + 10 if force else c["expires_at"]):
             return c["legs"]
+    if os.environ.get("FR24_SOURCE") == "live":
+        try:
+            legs = _fr24_live_legs(no)
+        except Exception as e:
+            app.logger.warning(f"_fr24_live_legs {no}: {type(e).__name__}")
+            return None
+        if legs is not None:
+            with _ls_eta_lock:
+                _ls_eta_cache[no] = {"legs": legs, "expires_at": now + _LS_ETA_TTL}
+        return legs
     try:
         r = _requests.get(
             "https://api.flightradar24.com/common/v1/flight/list.json",
@@ -4970,7 +5028,7 @@ def _push_bark(title: str, body: str, flight: str = "", sound: str = "bell", cal
                            json={"title": title, "body": body, "group": "AA STAFF",
                                  "level": "timeSensitive", "sound": sound, **({"call": "1"} if call else {}),
                                  # 通知左邊的大圖換成 AA STAFF 圖示（iOS 15 以上；右下角仍有小 Bark 標誌）
-                                 "icon": "https://transportationtool.vercel.app/static/img/aa-staff-icon.png",
+                                 "icon": os.environ.get("PUBLIC_BASE_URL", "https://transportationtool.vercel.app") + "/static/img/aa-staff-icon.png",
                                  # 點通知直接開 AA STAFF 的航班資訊頁（App 登記了 aastaff:// 網址）
                                  # 有航班就直接開到那班的需求與詳情（?open=班號）
                                  "url": "aastaff://open?path=" + _urlparse.quote(

@@ -1,0 +1,6 @@
+[Unit]
+Description=Update Transportationtool from GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/opt/transport/transport-update.sh

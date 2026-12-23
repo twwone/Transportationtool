@@ -58,6 +58,13 @@ iOS App「AA STAFF」（repo [AirAsiaOps](https://github.com/twwone/AirAsiaOps)�
 python3 -m flask --app app run --port 5001
 ```
 
-部署於 Vercel（見 `vercel.json`）。
+部署於 Oracle 主機（gunicorn＋systemd，Tailscale Funnel 對外），設定檔在 `deploy/oracle/`：
+
+- push 到 `main` 後，主機約 1 分鐘內自動更新並重啟（`transport-update.timer`；語法錯誤會保留原版）。
+- 環境變數在主機 `/etc/transport/env`（只有 root 可讀），改完執行 `sudo systemctl restart transport`。
+- `FR24_SOURCE=live`：主機 IP 不能用 FR24 班號查詢，改用即時飛行資料；還沒起飛的航班沒有 FR24 時間，也沒有取消標記，查不到就留空。
+- `PUBLIC_BASE_URL`：對外網址，推播圖示用。
+
+原本部署於 Vercel（`vercel.json` 保留），2026-12-24 因免費 CPU 額度用完停用。
 
 `/loadsheet` 的樣式與程式拆在 `static/loadsheet.css`、`static/loadsheet.js`；模板用 `asset_ver()` 在網址後加內容雜湊（`?v=`），檔案一改網址就變，不會被 Service Worker 的舊快取卡住。
