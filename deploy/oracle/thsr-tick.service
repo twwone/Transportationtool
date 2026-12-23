@@ -6,4 +6,4 @@ After=transport.service
 Type=oneshot
 User=transport
 EnvironmentFile=/etc/transport/env
-ExecStart=/opt/transport/app/deploy/oracle/thsr-tick.sh
+ExecStart=/bin/bash /opt/transport/app/deploy/oracle/thsr-tick.sh
