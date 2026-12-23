@@ -1092,10 +1092,12 @@ _FR24_ICAO = {"AK": "AXM", "D7": "XAX", "FD": "AIQ", "Z2": "APG", "QZ": "AWQ", "
 _fr24_live_cache: dict = {}   # 航空公司 ICAO -> {"flights": [...], "expires_at": float}
 _fr24_live_ids: dict = {}     # 班號 -> {FR24 航班 id: 最後一次在天上看到的時間}，落地後靠它查 ATA
 _fr24_live_lock = threading.Lock()
+_fr24_live_pause = 0.0        # 查詢失敗（例如 429 太頻繁）後，到這個時間前都不再打 FR24
 
 
 def _fr24_live_legs(no: str) -> "list | None":
     """用即時飛行資料湊出跟 _fr24_tpe_legs 同格式的航段；查詢失敗回 None。"""
+    global _fr24_live_pause
     icao = _FR24_ICAO.get(no[:2])
     if not icao:
         return None
@@ -1103,9 +1105,15 @@ def _fr24_live_legs(no: str) -> "list | None":
     fr  = FlightRadar24API()
     now = time.time()
     with _fr24_live_lock:   # 同一家航空同時只抓一次，其他執行緒等著用快取
+        if time.time() < _fr24_live_pause:
+            return None
         c = _fr24_live_cache.get(icao)
         if not c or now >= c["expires_at"]:
-            c = {"flights": fr.get_flights(airline=icao), "expires_at": now + _LS_ETA_TTL}
+            try:
+                c = {"flights": fr.get_flights(airline=icao), "expires_at": now + _LS_ETA_TTL}
+            except Exception:
+                _fr24_live_pause = time.time() + 120   # 鎖還沒放開就先設，後面排隊的才不會接著打
+                raise
             _fr24_live_cache[icao] = c
         ids = {i: t for i, t in _fr24_live_ids.get(no, {}).items() if now - t < 6 * 3600}
         for f in c["flights"]:
@@ -1143,10 +1151,14 @@ def _fr24_tpe_legs(no: str, force: bool = False) -> "list | None":
         if c and now < (c["expires_at"] - _LS_ETA_TTL + 10 if force else c["expires_at"]):
             return c["legs"]
     if os.environ.get("FR24_SOURCE") == "live":
+        global _fr24_live_pause
+        if now < _fr24_live_pause:
+            return None
         try:
             legs = _fr24_live_legs(no)
         except Exception as e:
-            app.logger.warning(f"_fr24_live_legs {no}: {type(e).__name__}")
+            _fr24_live_pause = time.time() + 120
+            app.logger.warning(f"_fr24_live_legs {no}: {type(e).__name__} {str(e)[:80]}")
             return None
         if legs is not None:
             with _ls_eta_lock:

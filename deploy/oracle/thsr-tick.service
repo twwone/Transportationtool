@@ -1,0 +1,9 @@
+[Unit]
+Description=THSR discount check
+After=transport.service
+
+[Service]
+Type=oneshot
+User=transport
+EnvironmentFile=/etc/transport/env
+ExecStart=/opt/transport/app/deploy/oracle/thsr-tick.sh

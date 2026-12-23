@@ -1,7 +1,7 @@
-// 只負責定時打交通助理的檢查 API；比對與推播都在 Vercel 那邊做
-// 依班表只在上班時段打（省 Vercel Active CPU 免費額度），班表判斷全在 Worker 端，不吃 Vercel
-const CHECK_URL = 'https://transportationtool.vercel.app/api/push/check';
-// 班表原始資料（T 班別對照、MONTHS 每月代碼）放在 schedule.html，從 GitHub 讀免得打 Vercel
+// 只負責定時打交通助理的檢查 API；比對與推播都在交通助理那邊做
+// 依班表只在上班時段打，班表判斷全在 Worker 端
+const CHECK_URL = 'https://tgdl-oracle.tailf1c65a.ts.net:8443/api/push/check';
+// 班表原始資料（T 班別對照、MONTHS 每月代碼）放在 schedule.html，從 GitHub 讀不經過交通助理主機
 const SCHED_HTML = 'https://raw.githubusercontent.com/twwone/Transportationtool/main/templates/schedule.html';
 // 班表頁手動調整（換班）存在 Supabase，跟 schedule.html 同一組公開金鑰與同步碼
 const SUPA_URL = 'https://bqapzqdfgnoghtgdakdw.supabase.co';
