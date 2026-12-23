@@ -154,6 +154,12 @@ def sw():
     resp.headers["Cache-Control"] = "no-cache"
     return resp
 
+@app.route("/apple-touch-icon.png")
+@app.route("/apple-touch-icon-precomposed.png")
+def apple_touch_icon():
+    """iOS 找不到頁面指定的圖示時會來根目錄拿"""
+    return app.send_static_file("icon-180.png")
+
 @app.route("/")
 def home():
     return render_template("home.html")
