@@ -65,7 +65,7 @@ python3 -m flask --app app run --port 5001
 - `FR24_SOURCE=live`：主機 IP 不能用 FR24 班號查詢，改用即時飛行資料；還沒起飛的航班沒有 FR24 時間，也沒有取消標記，查不到就留空。
 - `fr24-track.timer`：每 2 分鐘追蹤飛往 TPE 的亞航（只在表定抵達前後 6 小時內查），落地時間存在 `/var/lib/transport/fr24.json`，W&B 與航班頁才有 LANDED。
 - 主畫面圖示用 `static/icon-180/192/512.png`（iPhone 不支援 SVG 圖示），改圖時從 `static/icon.svg` 重新輸出。
-- **tglc 開關**：在 Telegram 傳 `/tglc` 給機器人，可開關同主機「照片下載器」的網頁入口（只認設定的聊天室；下載不會停）。網站只能透過 `/run/tglc.sock` 要求 on／off／status，由主機的 `tglc.socket` → `tglc-gate.sh` 執行。
+- **tglc 開關**：在 Telegram 傳 `/tglc` 給機器人，可開關 tglc 的網頁入口（只認設定的聊天室）。網站只能透過 `/run/tglc.sock` 要求 on／off／status，由主機的 `tglc.socket` → `tglc-gate.sh` 執行。
 - `PUBLIC_BASE_URL`：對外網址，推播圖示、Telegram 連結用。
 - 高鐵監控由主機的 `thsr-tick.timer` 每分鐘觸發（不再用 cron-job.org）；AA 推播仍由 `push-worker/` 觸發。
 - 補填或更換 API 金鑰：在主機執行 `sudo transport-keys`（輸入不顯示，Enter 跳過）。

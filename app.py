@@ -3260,7 +3260,7 @@ def _thsr_tg_api(method: str, payload: dict) -> dict:
         return {"ok": False, "description": f"{type(e).__name__}: {str(e).replace(token, '***')[:150]}"}
 
 
-# ── tglc 開關：在 Telegram 開關「照片下載器」的網頁入口 ──
+# ── tglc 開關：在 Telegram 開關 tglc 的網頁入口 ──
 # 網站帳號沒有主機權限，只能把 on/off/status 交給主機的 tglc.socket（見 deploy/oracle/tglc-gate.sh）
 _TGLC_SOCK = "/run/tglc.sock"
 
@@ -3284,8 +3284,8 @@ def _tglc_message(state: "bool | None") -> dict:
     if state is None:
         return {"text": "tglc 開關\n讀不到目前狀態，請再試一次",
                 "reply_markup": _thsr_keyboard([[("重新讀取", "cb:tglc:status")]])}
-    return {"text": f"tglc 開關\n照片下載器入口：{'已開啟' if state else '已關閉'}",
-            "reply_markup": _thsr_keyboard([[("關閉入口", "cb:tglc:off") if state else ("開啟入口", "cb:tglc:on")]])}
+    return {"text": f"tglc 開關\n目前：{'已開啟' if state else '已關閉'}",
+            "reply_markup": _thsr_keyboard([[("關閉", "cb:tglc:off") if state else ("開啟", "cb:tglc:on")]])}
 
 
 @app.route("/api/thsr/tg-webhook", methods=["POST"])
@@ -3312,7 +3312,7 @@ def thsr_tg_webhook():
     action, _, task_id = (cq.get("data") or "").partition(":")
     if action == "tglc":
         state = _tglc(task_id) if task_id in ("on", "off", "status") else None
-        note = "操作失敗，請再試一次" if state is None else "入口已開啟" if state else "入口已關閉"
+        note = "操作失敗，請再試一次" if state is None else "tglc 已開啟" if state else "tglc 已關閉"
         _thsr_tg_api("answerCallbackQuery", {"callback_query_id": cq.get("id"), "text": note})
         _thsr_tg_api("editMessageText", {"chat_id": chat_id, "message_id": msg.get("message_id"), **_tglc_message(state)})
         return jsonify({"ok": True})
