@@ -647,7 +647,9 @@ $('date').min = todayTW();
 $('date').value = todayTW();
 load();
 outPick.load();
-setInterval(load, 30e3);
+// 看不到頁面就不輪詢，省 Vercel CPU 免費額度
+setInterval(() => { if (!document.hidden) load(); }, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 </body>
 </html>

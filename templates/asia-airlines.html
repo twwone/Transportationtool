@@ -987,8 +987,8 @@ function refreshLand() {
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !_isToday) return;
-  /* 背景期間暫停自動刷新，切回前景時超過 30 秒沒更新就立刻補抓一次 */
-  if (Date.now() - _flightsAt > 30000) {
+  /* 背景期間暫停自動刷新，切回前景時超過 60 秒沒更新就立刻補抓一次 */
+  if (Date.now() - _flightsAt > 60000) {
     if (!_pinSaves) await loadPins();
     loadFlights(false);
   } else if (Date.now() - _fr24At > FR24_MS) loadFr24();
@@ -1029,12 +1029,12 @@ async function loadFlights(manual, dateStr) {
     document.getElementById('dayLabel').textContent = _fmtDayLabel(data.date, _isToday);
     _dayNavBtn();
 
-    // 只在看「今天」時才需要每 30 秒自動刷新，看歷史資料沒有必要一直打 API
-    if (_isToday && !_loadTimer) _loadTimer = setInterval(async () => {
+    // 只在看「今天」時才需要每 60 秒自動刷新，看歷史資料沒有必要一直打 API
+    // 釘選不在輪詢裡重抓（改成開頁／切回前景才抓），省 Vercel CPU 免費額度
+    if (_isToday && !_loadTimer) _loadTimer = setInterval(() => {
       if (document.hidden) return;  // 看不到就不打 API，省 Vercel CPU
-      if (!_pinSaves) await loadPins();
       loadFlights(false);
-    }, 30000);
+    }, 60000);
     if (!_isToday && _loadTimer) { clearInterval(_loadTimer); _loadTimer = null; }
 
     _dataDate = data.date;
