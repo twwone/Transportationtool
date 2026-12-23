@@ -1090,13 +1090,48 @@ _LS_ETA_TTL   = 60         # 秒；FR24 打太兇會被擋 IP
 # 只有飛行中（與追蹤過、剛落地）的航班有時間；還沒起飛或查不到就留空，不拿別的來源代替。
 _FR24_ICAO = {"AK": "AXM", "D7": "XAX", "FD": "AIQ", "Z2": "APG", "QZ": "AWQ", "XJ": "TAX"}
 _fr24_live_cache: dict = {}   # {"flights": [...], "expires_at": float}；所有航空一次查完，分開查會被限流（429）
-_fr24_live_ids: dict = {}     # 班號 -> {FR24 航班 id: 最後一次在天上看到的時間}，落地後靠它查 ATA
 _fr24_live_lock = threading.Lock()
 _fr24_live_pause = 0.0        # 查詢失敗（例如 429 太頻繁）後，到這個時間前都不再打 FR24
+_FR24_LOST_SEC  = 6 * 3600    # 最後一次在天上看到之後，還願意追落地時間多久
+_FR24_KEEP_SEC  = 36 * 3600   # 已落地的紀錄留多久（前一天深夜的班，隔天整天還會顯示）
+# 追蹤紀錄：班號 -> {FR24 航班 id: {"seen": 最後在天上看到的時間, "leg": 落地後定案的航段或 None}}
+# 有 STATE_DIRECTORY（systemd 給的）就存檔，重啟後 LANDED 時間還在
+_fr24_track: dict = {}
+_fr24_track_lock = threading.Lock()
+_FR24_TRACK_FILE = os.path.join(os.environ["STATE_DIRECTORY"], "fr24.json") if os.environ.get("STATE_DIRECTORY") else ""
+if _FR24_TRACK_FILE:
+    try:
+        with open(_FR24_TRACK_FILE, encoding="utf-8") as _f:
+            _fr24_track = _json.load(_f)
+    except (OSError, ValueError):
+        pass
+
+
+def _fr24_track_save() -> None:
+    """清掉過期紀錄並存檔；呼叫前要先拿 _fr24_track_lock。"""
+    now = time.time()
+    for no in list(_fr24_track):
+        _fr24_track[no] = {i: r for i, r in _fr24_track[no].items()
+                           if now - r["seen"] < (_FR24_KEEP_SEC if r["leg"] else _FR24_LOST_SEC)}
+        if not _fr24_track[no]:
+            del _fr24_track[no]
+    if not _FR24_TRACK_FILE:
+        return
+    try:
+        with open(_FR24_TRACK_FILE + ".tmp", "w", encoding="utf-8") as f:
+            _json.dump(_fr24_track, f)
+        os.replace(_FR24_TRACK_FILE + ".tmp", _FR24_TRACK_FILE)
+    except OSError as e:
+        app.logger.warning(f"_fr24_track_save: {e}")
+
+
+def _fr24_landed_legs(no: str) -> list:
+    with _fr24_track_lock:
+        return [r["leg"] for r in _fr24_track.get(no, {}).values() if r["leg"]]
 
 
 def _fr24_live_legs(no: str) -> "list | None":
-    """用即時飛行資料湊出跟 _fr24_tpe_legs 同格式的航段；查詢失敗回 None。"""
+    """用即時飛行資料湊出跟 _fr24_tpe_legs 同格式的航段；查詢失敗丟例外，不支援的航空或暫停中回 None。"""
     global _fr24_live_pause
     if no[:2] not in _FR24_ICAO:
         return None
@@ -1113,31 +1148,41 @@ def _fr24_live_legs(no: str) -> "list | None":
             except Exception:
                 _fr24_live_pause = time.time() + 120   # 鎖還沒放開就先設，後面排隊的才不會接著打
                 raise
-        ids = {i: t for i, t in _fr24_live_ids.get(no, {}).items() if now - t < 6 * 3600}
-        for f in c["flights"]:
+        flights = c["flights"]
+    with _fr24_track_lock:
+        for f in flights:
             if (f.number or "").upper() == no and f.destination_airport_iata == "TPE":
-                ids[f.id] = now
-        _fr24_live_ids[no] = ids
+                r = _fr24_track.setdefault(no, {}).setdefault(f.id, {"seen": now, "leg": None})
+                r["seen"] = now
+        _fr24_track_save()
+        todo = [i for i, r in _fr24_track.get(no, {}).items() if not r["leg"]]
 
     class _Id:
         def __init__(self, fid): self.id = fid
 
     legs = []
-    for fid in ids:
+    for fid in todo:
         d  = fr.get_flight_details(_Id(fid))
         ap = d.get("airport") or {}
         t  = d.get("time") or {}
         tg = lambda a, b: (t.get(a) or {}).get(b)
         if not tg("scheduled", "arrival"):
             continue
-        legs.append({
+        leg = {
             "origin": (((ap.get("origin") or {}).get("code") or {}).get("iata")) or "",
             "sta": tg("scheduled", "arrival"), "eta": tg("estimated", "arrival"), "ata": tg("real", "arrival"),
             "std": tg("scheduled", "departure"), "etd": tg("estimated", "departure"), "atd": tg("real", "departure"),
             "live": bool((d.get("status") or {}).get("live")),
             "canceled": False,
-        })
-    return legs
+        }
+        if leg["ata"]:   # 落地時間確定了，存起來不再查
+            with _fr24_track_lock:
+                if fid in _fr24_track.get(no, {}):
+                    _fr24_track[no][fid]["leg"] = leg
+                    _fr24_track_save()
+        else:
+            legs.append(leg)
+    return legs + _fr24_landed_legs(no)
 
 
 def _fr24_tpe_legs(no: str, force: bool = False) -> "list | None":
@@ -1150,14 +1195,15 @@ def _fr24_tpe_legs(no: str, force: bool = False) -> "list | None":
             return c["legs"]
     if os.environ.get("FR24_SOURCE") == "live":
         global _fr24_live_pause
-        if now < _fr24_live_pause:
-            return None
-        try:
-            legs = _fr24_live_legs(no)
-        except Exception as e:
-            _fr24_live_pause = time.time() + 120
-            app.logger.warning(f"_fr24_live_legs {no}: {type(e).__name__} {str(e)[:80]}")
-            return None
+        legs = None
+        if now >= _fr24_live_pause:
+            try:
+                legs = _fr24_live_legs(no)
+            except Exception as e:
+                _fr24_live_pause = time.time() + 120
+                app.logger.warning(f"_fr24_live_legs {no}: {type(e).__name__} {str(e)[:80]}")
+        if legs is None:   # 暫停中或查詢失敗：已落地的紀錄仍然有效
+            return _fr24_landed_legs(no) or None
         if legs is not None:
             with _ls_eta_lock:
                 _ls_eta_cache[no] = {"legs": legs, "expires_at": now + _LS_ETA_TTL}
@@ -5233,6 +5279,34 @@ def push_check():
                     "pinned": sorted(pins), "unpinned": unpinned,
                     "digests": len(digests), "messages": [{"title": t, "body": b, "flight": fl} for t, b, fl in msgs],
                     "sent": sent, "dry": dry})
+
+
+@app.route("/api/fr24/track")
+def fr24_track():
+    """主機每 2 分鐘呼叫：該到的亞航班機沒人開頁面也追著，落地後才有 LANDED 時間。沒班機的時段不打 FR24。"""
+    token = os.environ.get("PUSH_CRON_TOKEN", "")
+    if not token or not hmac.compare_digest(request.args.get("token", ""), token):
+        return jsonify({"error": "unauthorized"}), 401
+    if os.environ.get("FR24_SOURCE") != "live":
+        return jsonify({"ok": True, "idle": True})
+    now = time.time()
+    if now >= _fr24_due_cache.get("expires_at", 0):   # 航班清單 20 分鐘讀一次 Notion 就夠
+        due, today = [], _dt.now(_tz(_td(hours=8)))
+        for day in (0, 1):   # 隔天凌晨到的班，今晚就起飛了
+            date_str = (today + _td(days=day)).strftime("%Y-%m-%d")
+            for f in (_asiaair_fetch(date_str)[0] or []):
+                no, ts = (f.get("flight") or "").split("/")[0].strip().upper(), _ls_sta_ts(date_str, f.get("sta", ""))
+                if ts and no[:2] in _FR24_ICAO:
+                    due.append((no, ts))
+        _fr24_due_cache.update(due=due, expires_at=now + (1200 if due else 120))
+    todo = sorted({no for no, ts in _fr24_due_cache["due"] if abs(ts - now) < 6 * 3600
+                   and not any(abs(l["sta"] - ts) < 6 * 3600 for l in _fr24_landed_legs(no))})
+    legs = {no: _fr24_tpe_legs(no) for no in todo}
+    return jsonify({"ok": all(v is not None for v in legs.values()), "tracking": todo,
+                    "airborne": [no for no, v in legs.items() if any(not l["ata"] for l in v or [])]})
+
+
+_fr24_due_cache: dict = {}
 
 
 @app.route("/api/push/test")
