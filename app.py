@@ -1089,7 +1089,7 @@ _LS_ETA_TTL   = 60         # 秒；FR24 打太兇會被擋 IP
 # FR24_SOURCE=live：主機 IP 查不了班號（list.json 回 403）時，改用即時飛行資料。
 # 只有飛行中（與追蹤過、剛落地）的航班有時間；還沒起飛或查不到就留空，不拿別的來源代替。
 _FR24_ICAO = {"AK": "AXM", "D7": "XAX", "FD": "AIQ", "Z2": "APG", "QZ": "AWQ", "XJ": "TAX"}
-_fr24_live_cache: dict = {}   # 航空公司 ICAO -> {"flights": [...], "expires_at": float}
+_fr24_live_cache: dict = {}   # {"flights": [...], "expires_at": float}；所有航空一次查完，分開查會被限流（429）
 _fr24_live_ids: dict = {}     # 班號 -> {FR24 航班 id: 最後一次在天上看到的時間}，落地後靠它查 ATA
 _fr24_live_lock = threading.Lock()
 _fr24_live_pause = 0.0        # 查詢失敗（例如 429 太頻繁）後，到這個時間前都不再打 FR24
@@ -1098,23 +1098,21 @@ _fr24_live_pause = 0.0        # 查詢失敗（例如 429 太頻繁）後，到�
 def _fr24_live_legs(no: str) -> "list | None":
     """用即時飛行資料湊出跟 _fr24_tpe_legs 同格式的航段；查詢失敗回 None。"""
     global _fr24_live_pause
-    icao = _FR24_ICAO.get(no[:2])
-    if not icao:
+    if no[:2] not in _FR24_ICAO:
         return None
     from FlightRadarAPI import FlightRadar24API
     fr  = FlightRadar24API()
     now = time.time()
-    with _fr24_live_lock:   # 同一家航空同時只抓一次，其他執行緒等著用快取
+    with _fr24_live_lock:   # 同時只抓一次，其他執行緒等著用快取
         if time.time() < _fr24_live_pause:
             return None
-        c = _fr24_live_cache.get(icao)
-        if not c or now >= c["expires_at"]:
+        c = _fr24_live_cache
+        if now >= c.get("expires_at", 0):
             try:
-                c = {"flights": fr.get_flights(airline=icao), "expires_at": now + _LS_ETA_TTL}
+                c.update(flights=fr.get_flights(airline=",".join(_FR24_ICAO.values())), expires_at=now + _LS_ETA_TTL)
             except Exception:
                 _fr24_live_pause = time.time() + 120   # 鎖還沒放開就先設，後面排隊的才不會接著打
                 raise
-            _fr24_live_cache[icao] = c
         ids = {i: t for i, t in _fr24_live_ids.get(no, {}).items() if now - t < 6 * 3600}
         for f in c["flights"]:
             if (f.number or "").upper() == no and f.destination_airport_iata == "TPE":
