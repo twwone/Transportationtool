@@ -58,18 +58,20 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
 <main class="join" style="padding-top:max(28px,env(safe-area-inset-top))">
   <div class="panel">
     <h2>{{ join.name }}，開始前請先看這段</h2>
-    <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>其他網站不會記錄。想停止時，到 Extensions 把「瀏覽紀錄」關掉或移除就好。</p>
+    <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>其他網站不會記錄。想停止時，按「•••」→「擴充功能」，把「瀏覽紀錄」關掉或移除就好。</p>
     <button class="big" id="agree">我知道了，同意</button>
   </div>
   <div class="panel" id="steps" hidden>
     <h2>安裝（只要一次，請用 Orion 打開這一頁）</h2>
     <ol>
-      <li>右下角「•••」→ Settings → 打開 Extensions 裡的 Chrome 和 Firefox 開關</li>
-      <li>按下面的「下載擴充功能」</li>
-      <li>「•••」→ Extensions →「+」→ 從檔案安裝，選 watch-log.zip</li>
+      <li>按右下角「•••」→「設定」</li>
+      <li>往下滑，找到「擴充功能」，把 Chrome 和 Firefox 的開關都打開，按右上角的勾勾</li>
+      <li>回到這一頁，按下面的「下載擴充功能」</li>
+      <li>再按「•••」→「擴充功能」→「+」→ 選「從檔案安裝」，點 watch-log.zip</li>
       <li>打開 missav，任選一部影片，出現「已記錄」就成功</li>
-      <li>要放桌面：在 missav 按分享 → 加入主畫面</li>
+      <li>要放桌面：在 missav 按「分享」→「加入主畫面」</li>
     </ol>
+    <p class="note" style="margin-top:8px">不同版本的按鈕名稱可能差一兩個字，找意思相近的就可以。</p>
     <a class="big" href="/api/v/watch/ext/{{ join.token }}.zip" download>下載擴充功能</a>
     <a class="big alt" href="/api/v/watch/ext/{{ join.token }}.xpi" download>裝不起來時，改用這個檔案</a>
     <a class="big alt" href="{{ join.site }}" target="_blank" rel="noopener">打開 missav</a>
