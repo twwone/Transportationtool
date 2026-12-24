@@ -4544,6 +4544,8 @@ _V_FAIL_TTL = 900    # 鎖 15 分鐘
 
 def _v_auth(data: dict):
     """驗證收藏庫 PIN（含錯誤次數鎖定）。通過回 None，否則回 (json, status)。"""
+    if not os.environ.get("V_PIN"):   # 沒設密碼時講清楚，不要當成輸錯、也不累計鎖定
+        return jsonify({"error": "not_configured", "message": "主機還沒設定收藏庫密碼"}), 503
     ip  = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
            or request.remote_addr or "?")
     key = f"vfav:fail:{ip}"

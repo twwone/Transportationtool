@@ -451,7 +451,7 @@ async function submitPin() {
   if (!res || res.error) {
     localStorage.removeItem(PIN_KEY);
     document.getElementById('pinMsg').textContent =
-      res?.error === 'locked' ? res.message : (res ? '' : '連線失敗，請再試一次');
+      res ? (res.message || '') : '連線失敗，請再試一次';
     updateDots(true);
     setTimeout(() => { _pin = ''; updateDots(); }, 600);
     return;

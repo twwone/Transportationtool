@@ -68,7 +68,7 @@ python3 -m flask --app app run --port 5001
 - **tglc 開關**：在 Telegram 傳 `/tglc` 給機器人，可開關 tglc 的網頁入口（只認設定的聊天室）。網站只能透過 `/run/tglc.sock` 要求 on／off／status，由主機的 `tglc.socket` → `tglc-gate.sh` 執行。
 - `PUBLIC_BASE_URL`：對外網址，推播圖示、Telegram 連結用。
 - 高鐵監控由主機的 `thsr-tick.timer` 每分鐘觸發（不再用 cron-job.org）；AA 推播仍由 `push-worker/` 觸發。
-- 補填或更換 API 金鑰：在主機執行 `sudo transport-keys`（輸入不顯示，Enter 跳過）。
+- 補填或更換 API 金鑰：在主機執行 `sudo transport-keys`（輸入不顯示，Enter 跳過）；只填收藏庫密碼用 `sudo transport-keys V_PIN`（4 個數字）。
 
 原本部署於 Vercel（`vercel.json` 保留），2026-12-24 因免費 CPU 額度用完停用。
 
