@@ -63,6 +63,18 @@ input:focus { border-color: var(--tint); }
 .act .go { flex: 1; min-width: 0; color: inherit; }
 .act .kind { font-size: .7rem; color: #fff; background: rgba(191,90,242,.35); border: 1px solid var(--tint); border-radius: 100px; padding: 2px 9px; flex-shrink: 0; }
 .act .term { font-weight: 700; overflow-wrap: anywhere; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin: 10px 2px 14px; }
+.cal-head b { font-size: 1rem; }
+.cal-head button { font: 600 1rem inherit; font-family: inherit; color: var(--tint); background: none; border: none; cursor: pointer; padding: 8px 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-wd { text-align: center; color: var(--sub); font-size: .72rem; padding: 2px 0; }
+.cal-cell { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .85rem; color: var(--sub); background: rgba(255,255,255,.03); border: none; font-family: inherit; }
+.cal-cell.empty { background: none; }
+.cal-cell.has { background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; }
+.cal-cell.today { outline: 2px solid var(--tint); outline-offset: -2px; }
+.cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tint); }
+.cal-cell .cnt { font-size: .6rem; color: var(--sub); line-height: 1; }
+@media (min-width: 768px) { .cal-grid, .cal-head { max-width: 560px; margin-left: auto; margin-right: auto; } }
 .tl-dayhead { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: .95rem; padding: 7px 2px; margin-top: 16px; border-bottom: 1px solid var(--border); }
 .tl-dayhead .c { color: var(--sub); font-weight: 500; font-size: .8rem; }
 .tl-slot { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--sub); margin: 12px 2px 4px; }
@@ -145,6 +157,7 @@ try { code = JSON.parse(localStorage.getItem('userSession'))?.code || ''; } catc
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let data = { users: [], log: [], acts: [] }, who = '';
+let view = null, sel = null, dayMap = {};
 async function call(body = {}) {
   let r;
   try { r = await (await fetch('/api/v/watch/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, code, ...body }) })).json(); }
@@ -186,42 +199,78 @@ function render() {
   if (!names.includes(who)) who = '';
   $('chips').innerHTML = names.length > 1 ? ['', ...names].map(n => `<button class="${n === who ? 'on' : ''}" data-who="${esc(n)}">${esc(n || '全部')}</button>`).join('') : '';
 
-  // 時間軸：影片＋搜尋分類合併，依 天 → 時段 → 時間排
+  // 月曆：有紀錄的日子一個點，點進去看那天的時段明細
   const ev = [...data.log, ...data.acts].filter(r => !who || r.name === who);
-  const days = {};
+  dayMap = {};
   for (const r of ev) {
     const dt = new Date(r.ts * 1000);
-    const dk = dt.toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' ' + '日一二三四五六'[dt.getDay()];
-    const si = slotIdx(dt.getHours());
-    ((days[dk] = days[dk] || {})[si] = days[dk][si] || []).push(r);
+    const k = `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
+    (dayMap[k] = dayMap[k] || []).push(r);
   }
-  let html = '';
-  for (const dk of Object.keys(days).sort().reverse()) {
-    const slots = days[dk];
-    const tot = Object.values(slots).reduce((a, b) => a + b.length, 0);
-    html += `<div class="tl-dayhead"><span>${esc(dk)}</span><span class="c">${tot} 筆</span></div>`;
-    for (let si = 0; si < 4; si++) {
-      const items = slots[si]; if (!items) continue;
-      items.sort((a, b) => a.ts - b.ts);
-      html += `<div class="tl-slot"><i style="background:${SLOT_COLORS[si]}"></i>${SLOTS[si]}</div>`;
-      for (const r of items) {
-        const nm = who ? '' : '　' + esc(r.name);
-        if (r.code !== undefined) html += `<div class="tl-item"><span class="tl-time">${hhmm(r.ts)}</span>
-          <img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbFail(this)">
-          <a class="tl-body go" style="color:inherit" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><div class="tl-code">${esc(r.code)}</div><div class="tl-sub">${esc(r.title || '')}${nm}</div></a>
-          <button data-del="${esc(r.id)}" aria-label="刪除"><i class="bi bi-x-lg"></i></button></div>`;
-        else html += `<div class="tl-item"><span class="tl-time">${hhmm(r.ts)}</span>
-          <a class="tl-body go" style="color:inherit" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><div><span class="tl-kind">${esc(r.kind)}</span> <b>${esc(r.term)}</b></div><div class="tl-sub">${nm.trim()}</div></a>
-          <button data-dela="${esc(r.id)}" aria-label="刪除"><i class="bi bi-x-lg"></i></button></div>`;
-      }
-    }
+  if (!view) {
+    const latest = ev.reduce((m, r) => Math.max(m, r.ts), 0);
+    const d = latest ? new Date(latest * 1000) : new Date();
+    view = { y: d.getFullYear(), m: d.getMonth() };
   }
-  $('timeline').innerHTML = html || '<div class="empty">還沒有紀錄<br>裝好延伸功能後在 missav 看片或搜尋，就會出現在這裡</div>';
+  if (sel && !dayMap[sel]) sel = null;
+  $('timeline').innerHTML = sel ? dayHtml() : calHtml();
   $('clear').hidden = !(data.log.length || data.acts.length);
+}
+
+function itemHtml(r) {
+  const nm = who ? '' : '　' + esc(r.name);
+  if (r.code !== undefined) return `<div class="tl-item"><span class="tl-time">${hhmm(r.ts)}</span>
+    <img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbFail(this)">
+    <a class="tl-body go" style="color:inherit" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><div class="tl-code">${esc(r.code)}</div><div class="tl-sub">${esc(r.title || '')}${nm}</div></a>
+    <button data-del="${esc(r.id)}" aria-label="刪除"><i class="bi bi-x-lg"></i></button></div>`;
+  return `<div class="tl-item"><span class="tl-time">${hhmm(r.ts)}</span>
+    <a class="tl-body go" style="color:inherit" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><div><span class="tl-kind">${esc(r.kind)}</span> <b>${esc(r.term)}</b></div><div class="tl-sub">${nm.trim()}</div></a>
+    <button data-dela="${esc(r.id)}" aria-label="刪除"><i class="bi bi-x-lg"></i></button></div>`;
+}
+
+function calHtml() {
+  const y = view.y, m = view.m;
+  const first = new Date(y, m, 1).getDay();      // 當月1號是星期幾
+  const ndays = new Date(y, m + 1, 0).getDate(); // 當月天數
+  const now = new Date();
+  const label = `${y} 年 ${m + 1} 月`;
+  let cells = '';
+  for (let i = 0; i < first; i++) cells += '<div class="cal-cell empty"></div>';
+  for (let d = 1; d <= ndays; d++) {
+    const k = `${y}-${m}-${d}`;
+    const n = dayMap[k] ? dayMap[k].length : 0;
+    const today = y === now.getFullYear() && m === now.getMonth() && d === now.getDate();
+    cells += n
+      ? `<button class="cal-cell has${today ? ' today' : ''}" data-day="${k}"><span>${d}</span><span class="cal-dot"></span><span class="cnt">${n}</span></button>`
+      : `<div class="cal-cell${today ? ' today' : ''}"><span>${d}</span></div>`;
+  }
+  const wd = ['日', '一', '二', '三', '四', '五', '六'].map(w => `<div class="cal-wd">${w}</div>`).join('');
+  return `<div class="cal-head"><button data-mon="-1">‹</button><b>${label}</b><button data-mon="1">›</button></div>
+    <div class="cal-grid">${wd}${cells}</div>`;
+}
+
+function dayHtml() {
+  const [y, m, d] = sel.split('-').map(Number);
+  const dt = new Date(y, m, d);
+  const title = `${y}/${String(m + 1).padStart(2, '0')}/${String(d).padStart(2, '0')} ${'日一二三四五六'[dt.getDay()]}`;
+  const items = (dayMap[sel] || []).slice();
+  const slots = [[], [], [], []];
+  for (const r of items) slots[slotIdx(new Date(r.ts * 1000).getHours())].push(r);
+  let body = '';
+  for (let si = 0; si < 4; si++) {
+    if (!slots[si].length) continue;
+    slots[si].sort((a, b) => a.ts - b.ts);
+    body += `<div class="tl-slot"><i style="background:${SLOT_COLORS[si]}"></i>${SLOTS[si]}</div>`;
+    body += slots[si].map(itemHtml).join('');
+  }
+  return `<div class="cal-head"><button data-back="1">‹ 月曆</button><b>${esc(title)}</b><span style="min-width:40px"></span></div>${body}`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.who !== undefined) { who = b.dataset.who; render(); }
+  if (b.dataset.who !== undefined) { who = b.dataset.who; sel = null; render(); }
+  if (b.dataset.day) { sel = b.dataset.day; render(); window.scrollTo(0, 0); }
+  if (b.dataset.mon) { view = { y: view.y, m: view.m + Number(b.dataset.mon) }; view = { y: view.y + Math.floor(view.m / 12), m: (view.m % 12 + 12) % 12 }; render(); }
+  if (b.dataset.back) { sel = null; render(); }
   if (b.dataset.del) call({ act: 'del', id: b.dataset.del });
   if (b.dataset.dela) call({ act: 'dela', id: b.dataset.dela });
   if (b.dataset.clr) twice(b, () => call({ act: 'clearuser', token: data.users[b.dataset.clr].token }));
