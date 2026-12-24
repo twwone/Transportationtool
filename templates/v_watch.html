@@ -100,7 +100,7 @@ document.getElementById('agree').onclick = steps;
     <h2>使用者</h2>
     <div id="users"></div>
     <form class="row" id="addForm" style="padding-top:10px"><input id="newName" placeholder="輸入名字" maxlength="20" autocomplete="off" aria-label="新使用者名字"><button>新增</button></form>
-    <p class="note" style="margin-top:10px" id="msg" role="status">新增後把專屬連結傳給對方。裝好的擴充功能永遠有效，按「清紀錄」只會清掉那個人的紀錄，不會讓他不能用。</p>
+    <p class="note" style="margin-top:10px" id="msg" role="status">新增後把專屬連結傳給對方。裝好的擴充功能永遠有效，「清紀錄」只清掉那個人的紀錄、留在清單；「刪除」把他從清單移除。兩者都不會讓已經裝好的擴充功能失效。</p>
     <a class="big" id="selfDl" hidden download>下載我的擴充功能</a>
     <p class="note" style="margin-top:8px">這個是你本人用的，裝了不會因為刪除使用者而失效。裝不起來時改用 <a id="selfXpi" href="#">這個檔案</a>。</p>
   </section>
@@ -147,7 +147,7 @@ function when(ts) {
 }
 function render() {
   $('users').innerHTML = data.users.map((u, i) => `<div class="row"><span class="name">${esc(u.name)}</span>
-    <a class="btn" href="${esc(u.link)}">開啟</a><button data-copy="${i}">複製連結</button><button data-clr="${i}">清紀錄</button></div>`).join('');
+    <a class="btn" href="${esc(u.link)}">開啟</a><button data-copy="${i}">複製連結</button><button data-clr="${i}">清紀錄</button><button class="danger" data-rm="${i}">刪除</button></div>`).join('');
   const names = [...new Set(data.log.map(r => r.name))];
   if (!names.includes(who)) who = '';
   $('chips').innerHTML = names.length > 1 ? ['', ...names].map(n => `<button class="${n === who ? 'on' : ''}" data-who="${esc(n)}">${esc(n || '全部')}</button>`).join('') : '';
@@ -164,6 +164,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.who !== undefined) { who = b.dataset.who; render(); }
   if (b.dataset.del) call({ act: 'del', id: b.dataset.del });
   if (b.dataset.clr) twice(b, () => call({ act: 'clearuser', token: data.users[b.dataset.clr].token }));
+  if (b.dataset.rm) twice(b, () => call({ act: 'deluser', token: data.users[b.dataset.rm].token }));
   if (b.dataset.copy) {
     const link = data.users[b.dataset.copy].link;
     try { await navigator.clipboard.writeText(link); $('msg').textContent = '已複製連結'; } catch { $('msg').textContent = link; }

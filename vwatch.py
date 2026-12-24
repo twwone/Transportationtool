@@ -22,11 +22,14 @@ PREFIX_RE = r"^(dm\d+|[a-z]{2})$"      # 影片網址前面只會有 dm12 這種
 
 _FILE = os.path.join(os.environ["STATE_DIRECTORY"], "vwatch.json") if os.environ.get("STATE_DIRECTORY") else ""
 _lock = threading.Lock()
-_db = {"users": {}, "log": [], "self": None}
+_db = {"users": {}, "log": [], "self": None, "tokens": {}}
 if _FILE and os.path.exists(_FILE):
     with open(_FILE, encoding="utf-8") as _f:
         _db = json.load(_f)
 _db.setdefault("self", None)
+_db.setdefault("tokens", {})
+for _t, _u in _db["users"].items():          # 舊檔補進永久 token 清單
+    _db["tokens"].setdefault(_t, {"name": _u["name"]})
 
 
 def _self_token() -> str:
@@ -40,8 +43,8 @@ def _name_of(token: str):
     """token 對應的名字；不存在回 None。"""
     if _db.get("self") and token == _db["self"]["token"]:
         return _db["self"]["name"]
-    u = _db["users"].get(token)
-    return u["name"] if u else None
+    t = _db["tokens"].get(token)
+    return t["name"] if t else None
 
 def _save_nolock():
     """清掉過期紀錄並存檔；呼叫前要先拿 _lock。"""
@@ -209,7 +212,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
 
     def dump():
         users = [{"token": t, "name": u["name"], "link": f"{base()}/v/join/{t}"} for t, u in _db["users"].items()]
-        names = {t: u["name"] for t, u in _db["users"].items()}
+        names = {t: v["name"] for t, v in _db["tokens"].items()}
         if _db.get("self"):
             names[_db["self"]["token"]] = _db["self"]["name"]
         log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
@@ -231,7 +234,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
 
     @app.route("/api/v/watch/ext/<token>.<kind>")
     def vwatch_ext(token, kind):
-        valid = token in _db["users"] or (_db.get("self") and token == _db["self"]["token"])
+        valid = token in _db["tokens"] or (_db.get("self") and token == _db["self"]["token"])
         if not valid or kind not in ("zip", "xpi"):
             return "連結已失效", 404
         doms = list(dict.fromkeys(["missav.ws", get_domain()]))
@@ -305,8 +308,13 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
                 name = str(data.get("name", "")).strip()[:20]
                 if not name:
                     return jsonify({"error": "missing_name"}), 400
-                _db["users"][secrets.token_urlsafe(12)] = {"name": name, "ts": int(time.time())}
-            elif act == "clearuser":   # 只清掉這個人的紀錄，擴充功能照樣能用（刪不壞）
+                tok = secrets.token_urlsafe(12)
+                _db["users"][tok] = {"name": name, "ts": int(time.time())}
+                _db["tokens"][tok] = {"name": name}
+            elif act == "clearuser":   # 只清掉這個人的紀錄，留在清單
+                _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
+            elif act == "deluser":     # 從清單移除＋清紀錄；token 留在永久清單，已裝的擴充功能照樣能用
+                _db["users"].pop(data.get("token"), None)
                 _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
             elif act == "del":
                 _db["log"] = [r for r in _db["log"] if r["id"] != data.get("id")]
