@@ -71,11 +71,11 @@ _BROWSE = {"search": "搜尋", "genres": "分類", "genre": "分類", "actresses
            "makers": "片商", "maker": "片商", "labels": "廠牌", "label": "廠牌",
            "series": "系列", "tags": "標籤", "tag": "標籤", "directors": "導演"}
 
-def _browse(url: str):
-    """從網址判斷是不是搜尋／分類頁，回 (類別, 關鍵字) 或 None。"""
-    try:
-        segs = [x for x in urllib.parse.urlparse(url).path.split("/") if x]
-    except Exception:
+def _act_label(path: str):
+    """從路徑給一個 (類別, 關鍵字)。認不出的歸「其他」＋去掉語言前綴的原始路徑。
+    首頁之類沒有內容的回 None。分類規則之後可隨時調整，會套用到已收集的舊資料。"""
+    segs = [x for x in (path or "").split("/") if x]
+    if segs and _is_video("/".join(segs)):   # 影片走影片那支，不記成瀏覽
         return None
     low = [x.lower() for x in segs]
     for i, s in enumerate(low):
@@ -83,7 +83,10 @@ def _browse(url: str):
             term = urllib.parse.unquote(segs[i + 1]).strip()[:60]
             if term and not re.match(SLUG_RE, term.lower()):   # 後面接的其實是影片就不算
                 return _BROWSE[s], term
-    return None
+    rest = [urllib.parse.unquote(seg) for seg, lo in zip(segs, low) if not re.match(PREFIX_RE, lo)]
+    if not rest:
+        return None
+    return "其他", "/".join(rest).strip()[:60]
 
 def _is_video(mpath: str) -> bool:
     segs = mpath.lower().split("/")
@@ -160,10 +163,10 @@ _CONTENT_JS = r"""(() => {
   }
 
   // 搜尋／分類等瀏覽頁：出現這些關鍵路徑就記一筆（靜默，不跳提示）
-  const BROWSE = ['search','genres','genre','actresses','actress','makers','maker','labels','label','series','tags','tag','directors'];
+  // 記所有非影片頁：去掉 dm12／語言 前綴後還有內容就算（分類交給後台，之後可調）
   const isBrowse = () => {
-    const s = location.pathname.toLowerCase().split('/').filter(Boolean);
-    return s.some((x, i) => BROWSE.includes(x) && s[i + 1] && !SLUG.test(s[i + 1]));
+    const s = location.pathname.split('/').filter(Boolean);
+    return s.some(x => !PREFIX.test(x.toLowerCase()));
   };
   let doneAct = '';
   const tick = async () => {
@@ -255,7 +258,12 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         if _db.get("self"):
             names[_db["self"]["token"]] = _db["self"]["name"]
         log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
-        acts = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["acts"]]
+        def _act_row(r):
+            path = r.get("path") or urllib.parse.urlparse(r.get("url", "")).path
+            kind, term = _act_label(path) or ("其他", path)
+            return {"id": r["id"], "name": names.get(r["t"], "（已移除）"), "kind": kind, "term": term,
+                    "url": f"https://{get_domain()}{path}", "ts": r["ts"]}
+        acts = [_act_row(r) for r in _db["acts"]]
         st = _self_token()
         return jsonify({"ok": True, "users": users, "log": log, "acts": acts,
                         "selfZip": f"{base()}/api/v/watch/ext/{st}.zip",
@@ -346,16 +354,12 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         token = str(data.get("token", ""))
         if _name_of(token) is None:
             return out({"error": "disabled"}, 403)
-        url = str(data.get("url", ""))[:500]
-        b = _browse(url)
-        if not b:
+        path = urllib.parse.urlparse(str(data.get("url", ""))[:500]).path
+        if not _act_label(path):
             return out({"ok": True, "skip": True})
-        kind, term = b
-        path = urllib.parse.urlparse(url).path
         with _lock:
-            _db["acts"] = [r for r in _db["acts"] if not (r["t"] == token and r["kind"] == kind and r["term"] == term)]
-            _db["acts"].insert(0, {"id": secrets.token_hex(6), "t": token, "kind": kind, "term": term,
-                                   "url": f"https://{get_domain()}{path}", "ts": int(time.time())})
+            _db["acts"] = [r for r in _db["acts"] if not (r["t"] == token and r.get("path") == path)]
+            _db["acts"].insert(0, {"id": secrets.token_hex(6), "t": token, "path": path, "ts": int(time.time())})
             _save()
         return out({"ok": True})
 
