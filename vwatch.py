@@ -1,0 +1,209 @@
+"""瀏覽紀錄（測試版）：Orion 擴充功能在 missav 打開影片時回報，管理者在 /v/watch 查看。
+
+獨立模組、資料存在自己的檔案（$STATE_DIRECTORY/vwatch.json），不碰收藏庫的資料。
+要整套移除：還原到 git tag before-vwatch，並刪掉 vwatch.json。
+"""
+import io
+import json
+import os
+import re
+import secrets
+import threading
+import time
+import zipfile
+
+from flask import Response, jsonify, render_template, request
+
+KEEP_SEC = 90 * 86400
+MAX_LOG = 3000
+SLUG_RE = r"^[a-z0-9]+(-[a-z0-9]+)*-\d+[a-z]?(-uncensored-leak|-chinese-subtitle|-english-subtitle)?$"
+PREFIX_RE = r"^(dm\d+|[a-z]{2})$"      # 影片網址前面只會有 dm12 這種編號或語言代碼
+
+_FILE = os.path.join(os.environ["STATE_DIRECTORY"], "vwatch.json") if os.environ.get("STATE_DIRECTORY") else ""
+_lock = threading.Lock()
+_db = {"users": {}, "log": []}
+if _FILE and os.path.exists(_FILE):
+    with open(_FILE, encoding="utf-8") as _f:
+        _db = json.load(_f)
+
+
+def _save():
+    """清掉過期紀錄並存檔；呼叫前要先拿 _lock。"""
+    cut = time.time() - KEEP_SEC
+    _db["log"] = [r for r in _db["log"] if r["ts"] > cut][:MAX_LOG]
+    if _FILE:
+        tmp = _FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_db, f, ensure_ascii=False)
+        os.replace(tmp, _FILE)
+
+
+def _is_video(mpath: str) -> bool:
+    segs = mpath.lower().split("/")
+    return len(segs) <= 3 and bool(re.match(SLUG_RE, segs[-1])) and all(re.match(PREFIX_RE, s) for s in segs[:-1])
+
+
+_CONTENT_JS = r"""(() => {
+  const API = __API__, TOKEN = __TOKEN__;
+  const SLUG = new RegExp(__SLUG__), PREFIX = new RegExp(__PREFIX__);
+  let done = '';
+  const isVideo = () => {
+    const s = location.pathname.toLowerCase().split('/').filter(Boolean);
+    return s.length > 0 && s.length <= 3 && SLUG.test(s[s.length - 1]) && s.slice(0, -1).every(x => PREFIX.test(x));
+  };
+  const toast = msg => {
+    const d = document.createElement('div');
+    d.textContent = msg;
+    Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '90px', transform: 'translateX(-50%)',
+      background: 'rgba(30,30,40,.95)', color: '#fff', font: '500 14px -apple-system,sans-serif',
+      padding: '10px 20px', borderRadius: '100px', zIndex: 2147483647, pointerEvents: 'none' });
+    document.documentElement.appendChild(d);
+    setTimeout(() => d.remove(), 2000);
+  };
+  const post = async body => {
+    try {
+      return await (await fetch(API, { method: 'POST', body })).json();
+    } catch (e) {   // 網站的安全規則擋住時，改由擴充功能背景送
+      return await new Promise(ok => {
+        try { chrome.runtime.sendMessage({ api: API, body }, r => ok(chrome.runtime.lastError ? null : r)); }
+        catch (e2) { ok(null); }
+      });
+    }
+  };
+  const tick = async () => {
+    const path = location.pathname;
+    if (path === done || !isVideo()) return;
+    const og = document.querySelector('meta[property="og:title"]');
+    if (!og && !document.querySelector('video')) return;   // 還在載入或防機器人驗證頁
+    done = path;
+    const r = await post(JSON.stringify({ token: TOKEN, url: location.origin + path, title: (og && og.content) || document.title }));
+    toast(r && r.ok ? '已記錄' : r && r.error === 'disabled' ? '記錄功能已停用' : '記錄失敗');
+  };
+  tick();
+  setInterval(tick, 1000);
+})();
+"""
+
+_BG_JS = """chrome.runtime.onMessage.addListener((m, s, reply) => {
+  fetch(m.api, { method: 'POST', body: m.body }).then(r => r.json()).then(reply, () => reply(null));
+  return true;
+});
+"""
+
+
+def _build_ext(token: str, base: str, domains: list, mv: int) -> bytes:
+    sites = [f"*://{p}{d}/*" for d in domains for p in ("", "*.")]
+    man = {
+        "manifest_version": mv, "name": "瀏覽紀錄", "version": "1.0",
+        "description": "只在 missav 執行：打開影片時記錄番號、標題與時間",
+        "icons": {"192": "icon.png"},
+        "content_scripts": [{"matches": sites, "js": ["content.js"], "run_at": "document_idle"}],
+    }
+    if mv == 3:
+        man["background"] = {"service_worker": "bg.js"}
+        man["host_permissions"] = [base + "/*"]
+    else:
+        man["background"] = {"scripts": ["bg.js"]}
+        man["permissions"] = [base + "/*"]
+        man["browser_specific_settings"] = {"gecko": {"id": "vwatch@transport.local"}}
+    # Chrome 規則的 match pattern 不接受連接埠
+    key = "host_permissions" if mv == 3 else "permissions"
+    man[key] = [re.sub(r":\d+/\*$", "/*", man[key][0])]
+    js = _CONTENT_JS
+    for k, v in (("__API__", base + "/api/v/watch"), ("__TOKEN__", token), ("__SLUG__", SLUG_RE), ("__PREFIX__", PREFIX_RE)):
+        js = js.replace(k, json.dumps(v))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=2))
+        z.writestr("content.js", js)
+        z.writestr("bg.js", _BG_JS)
+        z.write(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "icon-192.png"), "icon.png")
+    return buf.getvalue()
+
+
+def register(app, auth, parse, clean_title, get_domain):
+    def base():
+        return (os.environ.get("PUBLIC_BASE_URL") or request.host_url).rstrip("/")
+
+    def admin():
+        data = request.get_json(force=True, silent=True) or {}
+        return data, auth(data)
+
+    def dump():
+        users = [{"token": t, "name": u["name"], "link": f"{base()}/v/join/{t}"} for t, u in _db["users"].items()]
+        names = {t: u["name"] for t, u in _db["users"].items()}
+        log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
+        return jsonify({"ok": True, "users": users, "log": log})
+
+    @app.route("/v/watch")
+    def vwatch_page():
+        return render_template("v_watch.html", join=None)
+
+    @app.route("/v/join/<token>")
+    def vwatch_join(token):
+        u = _db["users"].get(token)
+        if not u:
+            return "這條連結已失效，請跟給你連結的人要新的。", 404
+        return render_template("v_watch.html", join={"name": u["name"], "token": token, "site": f"https://{get_domain()}"})
+
+    @app.route("/api/v/watch/ext/<token>.<kind>")
+    def vwatch_ext(token, kind):
+        if token not in _db["users"] or kind not in ("zip", "xpi"):
+            return "連結已失效", 404
+        doms = list(dict.fromkeys(["missav.ws", get_domain()]))
+        body = _build_ext(token, base(), doms, 3 if kind == "zip" else 2)
+        return Response(body, mimetype="application/zip" if kind == "zip" else "application/octet-stream",
+                        headers={"Content-Disposition": f'attachment; filename="watch-log.{kind}"', "Cache-Control": "no-store"})
+
+    @app.route("/api/v/watch", methods=["POST"])
+    def vwatch_add():
+        """擴充功能回報。用純文字送 JSON，瀏覽器就不會先送 CORS 預檢。"""
+        def out(obj, code=200):
+            r = jsonify(obj)
+            r.status_code = code
+            r.headers["Access-Control-Allow-Origin"] = "*"
+            return r
+        if (request.content_length or 0) > 8192:
+            return out({"error": "too_large"}, 413)
+        data = request.get_json(force=True, silent=True)
+        if not isinstance(data, dict):
+            return out({"error": "bad_request"}, 400)
+        token = str(data.get("token", ""))
+        m = parse(str(data.get("url", ""))[:500])
+        with _lock:
+            if token not in _db["users"]:
+                return out({"error": "disabled"}, 403)
+            if not m or not _is_video(m["mpath"]):
+                return out({"error": "not_video"}, 400)
+            # 同一人重看同一部：只留一筆，移到最上面
+            _db["log"] = [r for r in _db["log"] if not (r["t"] == token and r["slug"] == m["slug"])]
+            _db["log"].insert(0, {
+                "id": secrets.token_hex(6), "t": token, "slug": m["slug"], "code": m["code"],
+                "title": clean_title(str(data.get("title", ""))[:300], m["code"]),
+                "url": f"https://{get_domain()}/{m['mpath']}", "img": m["img"], "ts": int(time.time()),
+            })
+            _save()
+        return out({"ok": True})
+
+    @app.route("/api/v/watch/admin", methods=["POST"])
+    def vwatch_admin():
+        data, err = admin()
+        if err:
+            return err
+        act = data.get("act")
+        with _lock:
+            if act == "adduser":
+                name = str(data.get("name", "")).strip()[:20]
+                if not name:
+                    return jsonify({"error": "missing_name"}), 400
+                _db["users"][secrets.token_urlsafe(12)] = {"name": name, "ts": int(time.time())}
+            elif act == "deluser":     # 移除使用者，連同他的紀錄
+                _db["users"].pop(data.get("token"), None)
+                _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
+            elif act == "del":
+                _db["log"] = [r for r in _db["log"] if r["id"] != data.get("id")]
+            elif act == "clear":
+                _db["log"] = []
+            if act:
+                _save()
+            return dump()

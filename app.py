@@ -4816,6 +4816,10 @@ def v_del():
     return _v_resp(items)
 
 
+import vwatch   # 瀏覽紀錄（測試版），獨立模組
+vwatch.register(app, _v_auth, _v_parse_missav, _v_clean_title, _v_domain)
+
+
 # IATA airline code → ICAO operator code（for ADS-B callsign lookup）
 _IATA_TO_ICAO: dict[str, str] = {
     'AK':'AXM','FD':'AIQ','QZ':'AWQ','D7':'XAX','XT':'AWC','Z2':'APG',

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>瀏覽紀錄</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+:root { --surface: rgba(255,255,255,.07); --border: rgba(255,255,255,.1); --text: #f0f0f5;
+        --sub: rgba(255,255,255,.55); --tint: #bf5af2; --danger: #ff453a; }
+body { background: #0a0a0f; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+       min-height: 100vh; padding-bottom: max(32px, env(safe-area-inset-bottom)); }
+a { color: var(--tint); text-decoration: none; }
+button, .btn { font: 600 .92rem inherit; font-family: inherit; color: var(--tint); background: none; border: none; cursor: pointer; padding: 10px 8px; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; background: rgba(10,10,15,.88);
+         backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid var(--border);
+         padding: max(8px, env(safe-area-inset-top)) max(12px, calc((100% - 920px) / 2 + 16px)) 8px; }
+header h1 { flex: 1; text-align: center; font-size: 1rem; }
+header > * { min-width: 64px; }
+header > :last-child { text-align: right; }
+main { max-width: 920px; margin: 0 auto; padding: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 16px; }
+.panel h2 { font-size: .95rem; margin-bottom: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+input { flex: 1; min-width: 0; font: 16px inherit; font-family: inherit; color: var(--text); background: var(--surface);
+        border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none; }
+input:focus { border-color: var(--tint); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chips button { border: 1px solid var(--border); border-radius: 100px; padding: 8px 14px; color: var(--sub); }
+.chips button.on { background: var(--tint); border-color: var(--tint); color: #fff; }
+.list { display: grid; gap: 10px; }
+.item { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px; }
+.item a.go { display: flex; gap: 12px; flex: 1; min-width: 0; color: inherit; align-items: center; }
+.item img { width: 116px; aspect-ratio: 16/9; object-fit: cover; border-radius: 9px; background: #1a1a2e; flex-shrink: 0; }
+.item .t { min-width: 0; }
+.code { font-weight: 800; font-size: .92rem; }
+.title { font-size: .76rem; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.meta { font-size: .72rem; color: var(--sub); margin-top: 3px; }
+.meta b { color: var(--tint); }
+.danger { color: var(--danger); }
+.empty { text-align: center; color: var(--sub); padding: 40px 16px; font-size: .9rem; line-height: 1.6; }
+.note { color: var(--sub); font-size: .84rem; line-height: 1.6; }
+.big { display: block; width: 100%; text-align: center; background: var(--tint); color: #fff; border-radius: 14px; padding: 14px; font-weight: 700; margin-top: 12px; }
+.big.alt { background: var(--surface); color: var(--tint); border: 1px solid var(--border); }
+ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
+.join { max-width: 520px; }
+@media (min-width: 768px) { .list { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+{% if join %}
+<main class="join" style="padding-top:max(28px,env(safe-area-inset-top))">
+  <div class="panel">
+    <h2>{{ join.name }}，開始前請先看這段</h2>
+    <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>其他網站不會記錄。想停止時，到 Extensions 把「瀏覽紀錄」關掉或移除就好。</p>
+    <button class="big" id="agree">我知道了，同意</button>
+  </div>
+  <div class="panel" id="steps" hidden>
+    <h2>安裝（只要一次，請用 Orion 打開這一頁）</h2>
+    <ol>
+      <li>右下角「•••」→ Settings → 打開 Extensions 裡的 Chrome 和 Firefox 開關</li>
+      <li>按下面的「下載擴充功能」</li>
+      <li>「•••」→ Extensions →「+」→ 從檔案安裝，選 watch-log.zip</li>
+      <li>打開 missav，任選一部影片，出現「已記錄」就成功</li>
+      <li>要放桌面：在 missav 按分享 → 加入主畫面</li>
+    </ol>
+    <a class="big" href="/api/v/watch/ext/{{ join.token }}.zip" download>下載擴充功能</a>
+    <a class="big alt" href="/api/v/watch/ext/{{ join.token }}.xpi" download>裝不起來時，改用這個檔案</a>
+    <a class="big alt" href="{{ join.site }}" target="_blank" rel="noopener">打開 missav</a>
+  </div>
+</main>
+<script>
+document.getElementById('agree').onclick = e => { e.target.hidden = true; document.getElementById('steps').hidden = false; };
+</script>
+{% else %}
+<header><a class="btn" href="/v">‹ 收藏庫</a><h1>瀏覽紀錄</h1><button id="reload">更新</button></header>
+<main>
+  <section class="panel">
+    <h2>使用者</h2>
+    <div id="users"></div>
+    <form class="row" id="addForm" style="padding-top:10px"><input id="newName" placeholder="輸入名字" maxlength="20" autocomplete="off" aria-label="新使用者名字"><button>新增</button></form>
+    <p class="note" style="margin-top:10px" id="msg" role="status">新增後把專屬連結傳給對方，或用自己的 Orion 打開。</p>
+  </section>
+  <div class="chips" id="chips"></div>
+  <div class="list" id="list"></div>
+  <button class="danger" id="clear" hidden>清空全部紀錄</button>
+</main>
+<script>
+const pin = localStorage.getItem('vpin');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let data = { users: [], log: [] }, who = '';
+async function call(body = {}) {
+  let r;
+  try { r = await (await fetch('/api/v/watch/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, ...body }) })).json(); }
+  catch { $('msg').textContent = '連線失敗，請再試一次'; return false; }
+  if (r.error === 'wrong_pin') { location.href = '/v'; return false; }
+  if (!r.ok) { $('msg').textContent = r.message || '沒有成功，請再試一次'; return false; }
+  data = r; render(); return true;
+}
+// 危險動作：同一顆按鈕要按兩次
+function twice(btn, fn) {
+  if (btn.dataset.sure) return fn();
+  const old = btn.textContent; btn.dataset.sure = 1; btn.textContent = '再按一次確定';
+  setTimeout(() => { delete btn.dataset.sure; btn.textContent = old; }, 3000);
+}
+function when(ts) {
+  return new Date(ts * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function render() {
+  $('users').innerHTML = data.users.map((u, i) => `<div class="row"><span class="name">${esc(u.name)}</span>
+    <a class="btn" href="${esc(u.link)}">開啟</a><button data-copy="${i}">複製連結</button><button class="danger" data-rm="${i}">移除</button></div>`).join('');
+  const names = [...new Set(data.log.map(r => r.name))];
+  if (!names.includes(who)) who = '';
+  $('chips').innerHTML = names.length > 1 ? ['', ...names].map(n => `<button class="${n === who ? 'on' : ''}" data-who="${esc(n)}">${esc(n || '全部')}</button>`).join('') : '';
+  const rows = data.log.filter(r => !who || r.name === who);
+  $('list').innerHTML = rows.map(r => `<div class="item"><a class="go" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">
+    <img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <div class="t"><div class="code">${esc(r.code)}</div><div class="title">${esc(r.title)}</div><div class="meta"><b>${esc(r.name)}</b>　${when(r.ts)}</div></div></a>
+    <button data-del="${esc(r.id)}" aria-label="刪除 ${esc(r.code)}"><i class="bi bi-x-lg"></i></button></div>`).join('');
+  if (!rows.length) $('list').innerHTML = '<div class="empty" style="grid-column:1/-1">還沒有紀錄<br>裝好擴充功能後打開一部影片，就會出現在這裡</div>';
+  $('clear').hidden = !data.log.length;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.who !== undefined) { who = b.dataset.who; render(); }
+  if (b.dataset.del) call({ act: 'del', id: b.dataset.del });
+  if (b.dataset.rm) twice(b, () => call({ act: 'deluser', token: data.users[b.dataset.rm].token }));
+  if (b.dataset.copy) {
+    const link = data.users[b.dataset.copy].link;
+    try { await navigator.clipboard.writeText(link); $('msg').textContent = '已複製連結'; } catch { $('msg').textContent = link; }
+  }
+});
+$('clear').onclick = e => twice(e.target, () => call({ act: 'clear' }));
+$('reload').onclick = () => call();
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  if ($('newName').value.trim() && await call({ act: 'adduser', name: $('newName').value })) $('newName').value = '';
+};
+if (pin) call(); else location.href = '/v';
+</script>
+{% endif %}
+</body>
+</html>
