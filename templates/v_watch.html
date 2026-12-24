@@ -65,11 +65,12 @@ input:focus { border-color: var(--tint); }
 .act .term { font-weight: 700; overflow-wrap: anywhere; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin: 10px 2px 14px; }
 .cal-head b { font-size: 1rem; }
-.cal-head button { font: 600 1rem inherit; font-family: inherit; color: var(--tint); background: none; border: none; cursor: pointer; padding: 8px 10px; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-head button { font: 600 1rem inherit; font-family: inherit; color: var(--tint); background: none; border: none; cursor: pointer; min-width: 44px; min-height: 44px; padding: 8px 10px; }
+.cal-head button[data-mon] { font-size: 1.5rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .cal-wd { text-align: center; color: var(--sub); font-size: .72rem; padding: 2px 0; }
-.cal-cell { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .85rem; color: var(--sub); background: rgba(255,255,255,.03); border: none; font-family: inherit; }
-.cal-cell.empty { background: none; }
+.cal-cell { aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .85rem; color: var(--sub); background: rgba(255,255,255,.03); border: none; font-family: inherit; }
+.cal-cell.blank { background: none; }
 .cal-cell.has { background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; }
 .cal-cell.today { outline: 2px solid var(--tint); outline-offset: -2px; }
 .cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tint); }
@@ -82,7 +83,7 @@ input:focus { border-color: var(--tint); }
 .tl-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .tl-time { width: 44px; flex-shrink: 0; color: var(--sub); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .tl-item img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 7px; background: #1a1a2e; flex-shrink: 0; }
-.tl-body { flex: 1; min-width: 0; }
+.tl-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tl-code { font-weight: 700; font-size: .85rem; }
 .tl-sub { font-size: .74rem; color: var(--sub); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .tl-kind { font-size: .68rem; color: #fff; background: rgba(191,90,242,.3); border: 1px solid var(--tint); border-radius: 100px; padding: 1px 8px; }
@@ -235,7 +236,7 @@ function calHtml() {
   const now = new Date();
   const label = `${y} 年 ${m + 1} 月`;
   let cells = '';
-  for (let i = 0; i < first; i++) cells += '<div class="cal-cell empty"></div>';
+  for (let i = 0; i < first; i++) cells += '<div class="cal-cell blank"></div>';
   for (let d = 1; d <= ndays; d++) {
     const k = `${y}-${m}-${d}`;
     const n = dayMap[k] ? dayMap[k].length : 0;
