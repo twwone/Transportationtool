@@ -101,6 +101,8 @@ document.getElementById('agree').onclick = steps;
     <div id="users"></div>
     <form class="row" id="addForm" style="padding-top:10px"><input id="newName" placeholder="輸入名字" maxlength="20" autocomplete="off" aria-label="新使用者名字"><button>新增</button></form>
     <p class="note" style="margin-top:10px" id="msg" role="status">新增後把專屬連結傳給對方，或用自己的 Orion 打開。</p>
+    <a class="big" id="selfDl" hidden download>下載我的擴充功能</a>
+    <p class="note" style="margin-top:8px">這個是你本人用的，裝了不會因為刪除使用者而失效。裝不起來時改用 <a id="selfXpi" href="#">這個檔案</a>。</p>
   </section>
   <div class="chips" id="chips"></div>
   <div class="list" id="list"></div>
@@ -123,7 +125,11 @@ async function call(body = {}) {
     return false;
   }
   if (!r.ok) { $('msg').textContent = r.message || '沒有成功，請再試一次'; return false; }
-  data = r; render(); return true;
+  data = r; render(); renderSelf(); return true;
+}
+function renderSelf() {
+  const a = document.getElementById('selfDl'), x = document.getElementById('selfXpi');
+  if (data.selfZip) { a.href = data.selfZip; a.hidden = false; x.href = data.selfXpi; }
 }
 // 少數影片沒有大圖，改用小圖；再失敗就只留底色
 function thumbFail(img) {

@@ -22,13 +22,28 @@ PREFIX_RE = r"^(dm\d+|[a-z]{2})$"      # 影片網址前面只會有 dm12 這種
 
 _FILE = os.path.join(os.environ["STATE_DIRECTORY"], "vwatch.json") if os.environ.get("STATE_DIRECTORY") else ""
 _lock = threading.Lock()
-_db = {"users": {}, "log": []}
+_db = {"users": {}, "log": [], "self": None}
 if _FILE and os.path.exists(_FILE):
     with open(_FILE, encoding="utf-8") as _f:
         _db = json.load(_f)
+_db.setdefault("self", None)
 
 
-def _save():
+def _self_token() -> str:
+    """本機（管理者本人）用的固定 token，建立一次後永遠有效、不出現在可刪清單。"""
+    if not _db.get("self"):
+        _db["self"] = {"token": "self-" + secrets.token_urlsafe(12), "name": "我", "ts": int(time.time())}
+        _save_nolock()
+    return _db["self"]["token"]
+
+def _name_of(token: str):
+    """token 對應的名字；不存在回 None。"""
+    if _db.get("self") and token == _db["self"]["token"]:
+        return _db["self"]["name"]
+    u = _db["users"].get(token)
+    return u["name"] if u else None
+
+def _save_nolock():
     """清掉過期紀錄並存檔；呼叫前要先拿 _lock。"""
     cut = time.time() - KEEP_SEC
     _db["log"] = [r for r in _db["log"] if r["ts"] > cut][:MAX_LOG]
@@ -37,6 +52,8 @@ def _save():
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(_db, f, ensure_ascii=False)
         os.replace(tmp, _FILE)
+
+_save = _save_nolock
 
 
 def _is_video(mpath: str) -> bool:
@@ -193,8 +210,13 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
     def dump():
         users = [{"token": t, "name": u["name"], "link": f"{base()}/v/join/{t}"} for t, u in _db["users"].items()]
         names = {t: u["name"] for t, u in _db["users"].items()}
+        if _db.get("self"):
+            names[_db["self"]["token"]] = _db["self"]["name"]
         log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
-        return jsonify({"ok": True, "users": users, "log": log})
+        st = _self_token()
+        return jsonify({"ok": True, "users": users, "log": log,
+                        "selfZip": f"{base()}/api/v/watch/ext/{st}.zip",
+                        "selfXpi": f"{base()}/api/v/watch/ext/{st}.xpi"})
 
     @app.route("/v/watch")
     def vwatch_page():
@@ -209,7 +231,8 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
 
     @app.route("/api/v/watch/ext/<token>.<kind>")
     def vwatch_ext(token, kind):
-        if token not in _db["users"] or kind not in ("zip", "xpi"):
+        valid = token in _db["users"] or (_db.get("self") and token == _db["self"]["token"])
+        if not valid or kind not in ("zip", "xpi"):
             return "連結已失效", 404
         doms = list(dict.fromkeys(["missav.ws", get_domain()]))
         body = _build_ext(token, base(), doms, 3 if kind == "zip" else 2)
@@ -229,7 +252,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         data = request.get_json(force=True, silent=True)
         if not isinstance(data, dict):
             return None, None, out({"error": "bad_request"}, 400)
-        if str(data.get("token", "")) not in _db["users"]:
+        if _name_of(str(data.get("token", ""))) is None:
             return None, None, out({"error": "disabled"}, 403)
         m = parse(str(data.get("url", ""))[:500])
         if not m or not _is_video(m["mpath"]):
@@ -246,7 +269,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         if err:
             return err
         try:
-            _, dup = fav_add(video_url(m), str(data.get("title", ""))[:300], "", _db["users"][data["token"]]["name"])
+            _, dup = fav_add(video_url(m), str(data.get("title", ""))[:300], "", _name_of(data["token"]) or "")
         except Exception as e:
             app.logger.warning(f"vwatch_fav: {type(e).__name__}")
             return out({"error": "store_unavailable"}, 503)
