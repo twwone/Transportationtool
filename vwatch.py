@@ -306,8 +306,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
                 if not name:
                     return jsonify({"error": "missing_name"}), 400
                 _db["users"][secrets.token_urlsafe(12)] = {"name": name, "ts": int(time.time())}
-            elif act == "deluser":     # 移除使用者，連同他的紀錄
-                _db["users"].pop(data.get("token"), None)
+            elif act == "clearuser":   # 只清掉這個人的紀錄，擴充功能照樣能用（刪不壞）
                 _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
             elif act == "del":
                 _db["log"] = [r for r in _db["log"] if r["id"] != data.get("id")]
