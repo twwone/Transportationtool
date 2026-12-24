@@ -28,8 +28,10 @@ if _FILE and os.path.exists(_FILE):
         _db = json.load(_f)
 _db.setdefault("self", None)
 _db.setdefault("tokens", {})
+_migrated = False
 for _t, _u in _db["users"].items():          # 舊檔補進永久 token 清單
-    _db["tokens"].setdefault(_t, {"name": _u["name"]})
+    if _t not in _db["tokens"]:
+        _db["tokens"][_t] = {"name": _u["name"]}; _migrated = True
 
 
 def _self_token() -> str:
@@ -57,6 +59,9 @@ def _save_nolock():
         os.replace(tmp, _FILE)
 
 _save = _save_nolock
+
+if _migrated:          # 遷移過就立刻存檔，避免永久清單只存在記憶體
+    _save_nolock()
 
 
 def _is_video(mpath: str) -> bool:
