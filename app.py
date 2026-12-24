@@ -4853,7 +4853,7 @@ def v_del():
     return _v_resp(items)
 
 
-import vwatch   # 瀏覽紀錄（測試版），獨立模組
+import vwatch   # 清單（測試版），獨立模組
 vwatch.register(app, _v_auth, _v_parse_missav, _v_clean_title, _v_domain, _v_add_item, _v_has)
 
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>瀏覽紀錄</title>
+<title>清單</title>
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <style>
@@ -72,7 +72,7 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
       <li>打開 missav，任選一部影片，出現「已記錄」就成功；想收藏就按右下角的「＋收藏」</li>
       <li>要放桌面：在 missav 按「分享」→「加入主畫面」</li>
     </ol>
-    <p class="note" style="margin-top:8px">不同版本的按鈕名稱可能差一兩個字，找意思相近的就可以。<br>裝過舊版的：先在「延伸功能」移除舊的「瀏覽紀錄」，再裝新的。</p>
+    <p class="note" style="margin-top:8px">不同版本的按鈕名稱可能差一兩個字，找意思相近的就可以。<br>裝過舊版的：先在「延伸功能」移除舊的「清單」，再裝新的。</p>
     <a class="big" href="/api/v/watch/ext/{{ join.token }}.zip" download>下載延伸功能</a>
     <a class="big alt" href="/api/v/watch/ext/{{ join.token }}.xpi" download>裝不起來時，改用這個檔案</a>
     <a class="big alt" href="{{ join.site }}" target="_blank" rel="noopener">打開 missav</a>
@@ -82,7 +82,7 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
 document.getElementById('agree').onclick = e => { e.target.hidden = true; document.getElementById('steps').hidden = false; };
 </script>
 {% else %}
-<header><a class="btn" href="/v">‹ 收藏庫</a><h1>瀏覽紀錄</h1><button id="reload">更新</button></header>
+<header><a class="btn" href="/v">‹ 收藏庫</a><h1>清單</h1><button id="reload">更新</button></header>
 <main>
   <section class="panel">
     <h2>使用者</h2>
@@ -107,7 +107,7 @@ async function call(body = {}) {
   catch { $('msg').textContent = '連線失敗，請再試一次'; return false; }
   if (r.error === 'wrong_pin') { location.href = '/v'; return false; }
   if (r.error === 'not_owner') {
-    document.querySelector('main').innerHTML = `<div class="empty">${code ? '這個設定檔不能看瀏覽紀錄' : '請先在首頁登入你的設定檔'}<br><a class="btn" href="/">回首頁登入</a></div>`;
+    document.querySelector('main').innerHTML = `<div class="empty">${code ? '這個設定檔沒有權限' : '請先在首頁登入你的設定檔'}<br><a class="btn" href="/">回首頁登入</a></div>`;
     return false;
   }
   if (!r.ok) { $('msg').textContent = r.message || '沒有成功，請再試一次'; return false; }

@@ -388,7 +388,7 @@ body {
     <div class="modal-label">missav 網域</div>
     <input class="modal-input" id="domainInput" placeholder="missav.ws" autocomplete="off" autocapitalize="off">
     <div class="modal-hint">網站換網域時改這裡，所有收藏會一起換成新網域</div>
-    <a href="/v/watch" id="watchLink" hidden style="color:var(--tint);font-size:0.92rem;font-weight:600;text-decoration:none;padding:8px 2px 14px"><i class="bi bi-clock-history"></i> 瀏覽紀錄</a>
+    <a href="/v/watch" id="watchLink" hidden style="color:var(--tint);font-size:0.92rem;font-weight:600;text-decoration:none;padding:8px 2px 14px"><i class="bi bi-collection-play"></i> 清單</a>
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closeSettings()">取消</button>
       <button class="modal-save" onclick="saveSettings()" id="settingsSave">儲存</button>
@@ -584,7 +584,7 @@ function thumbFail(img) {
   img.nextElementSibling.style.display = 'flex';
 }
 
-// 瀏覽紀錄入口：主機確認是指定的設定檔才顯示
+// 清單入口：主機確認是指定的設定檔才顯示
 async function checkWatchLink() {
   let code = '';
   try { code = JSON.parse(localStorage.getItem('userSession'))?.code || ''; } catch {}

@@ -1,4 +1,4 @@
-"""瀏覽紀錄（測試版）：Orion 擴充功能在 missav 打開影片時回報，管理者在 /v/watch 查看。
+"""清單（測試版）：Orion 擴充功能在 missav 打開影片時回報，管理者在 /v/watch 查看。
 
 獨立模組、資料存在自己的檔案（$STATE_DIRECTORY/vwatch.json），不碰收藏庫的資料。
 要整套移除：還原到 git tag before-vwatch，並刪掉 vwatch.json。
@@ -140,7 +140,7 @@ _BG_JS = """chrome.runtime.onMessage.addListener((m, s, reply) => {
 def _build_ext(token: str, base: str, domains: list, mv: int) -> bytes:
     sites = [f"*://{p}{d}/*" for d in domains for p in ("", "*.")]
     man = {
-        "manifest_version": mv, "name": "瀏覽紀錄", "version": "1.1",
+        "manifest_version": mv, "name": "清單", "version": "1.1",
         "description": "只在 missav 執行：打開影片時記錄番號、標題與時間，並可一鍵加入收藏庫",
         "icons": {"192": "icon.png"},
         "content_scripts": [{"matches": sites, "js": ["content.js"], "run_at": "document_start"}],
@@ -188,7 +188,7 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         if owner and hmac.compare_digest(str(data.get("code", "")).encode(), owner.encode()):
             return None
         fails[ip] = recent + [now]
-        return jsonify({"error": "not_owner", "message": "這個設定檔不能看瀏覽紀錄"}), 403
+        return jsonify({"error": "not_owner", "message": "這個設定檔沒有權限"}), 403
 
     def dump():
         users = [{"token": t, "name": u["name"], "link": f"{base()}/v/join/{t}"} for t, u in _db["users"].items()]
