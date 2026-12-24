@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
 <title>我的收藏</title>
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <script src="/static/config.js"></script>
 <style>
@@ -387,7 +388,7 @@ body {
     <div class="modal-label">missav 網域</div>
     <input class="modal-input" id="domainInput" placeholder="missav.ws" autocomplete="off" autocapitalize="off">
     <div class="modal-hint">網站換網域時改這裡，所有收藏會一起換成新網域</div>
-    <a href="/v/watch" style="display:block;color:var(--tint);font-size:0.92rem;font-weight:600;text-decoration:none;padding:8px 2px 14px"><i class="bi bi-clock-history"></i> 瀏覽紀錄</a>
+    <a href="/v/watch" id="watchLink" hidden style="color:var(--tint);font-size:0.92rem;font-weight:600;text-decoration:none;padding:8px 2px 14px"><i class="bi bi-clock-history"></i> 瀏覽紀錄</a>
     <div class="modal-actions">
       <button class="modal-cancel" onclick="closeSettings()">取消</button>
       <button class="modal-save" onclick="saveSettings()" id="settingsSave">儲存</button>
@@ -576,6 +577,24 @@ function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 
+// 少數影片沒有大圖，改用小圖；再失敗就顯示影片圖示
+function thumbFail(img) {
+  if (img.src.endsWith('/cover-n.jpg')) { img.src = img.src.replace('/cover-n.jpg', '/cover-t.jpg'); return; }
+  img.style.display = 'none';
+  img.nextElementSibling.style.display = 'flex';
+}
+
+// 瀏覽紀錄入口：主機確認是指定的設定檔才顯示
+async function checkWatchLink() {
+  let code = '';
+  try { code = JSON.parse(localStorage.getItem('userSession'))?.code || ''; } catch {}
+  const link = document.getElementById('watchLink');
+  link.hidden = true; link.style.display = 'none';
+  if (!code) return;
+  const res = await apiFetch('/api/v/watch/admin', { pin: _pin, code, act: 'check' });
+  if (res?.ok) { link.hidden = false; link.style.display = 'block'; }
+}
+
 // ── Grid ─────────────────────────────────────
 function renderGrid(fromSearch) {
   const container = document.getElementById('gridContainer');
@@ -616,7 +635,7 @@ function renderGrid(fromSearch) {
     const title = item.title || (item.code ? '' : hostOf(item.url) || item.url);
     card.innerHTML = `
       ${item.img
-        ? `<img class="card-thumb" src="${esc(item.img)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+        ? `<img class="card-thumb" src="${esc(item.img)}" referrerpolicy="no-referrer" loading="lazy" onerror="thumbFail(this)">`
         : ''}
       <div class="card-thumb-placeholder" ${item.img ? 'style="display:none"' : ''}><i class="bi bi-film"></i></div>
       <div class="card-body">
@@ -725,6 +744,7 @@ function ensureUsername(cb) {
 // ── 設定 Modal（名字＋missav 網域）────────────
 function openSettings() {
   lockBodyScroll();
+  checkWatchLink();
   document.getElementById('nameInput').value = getUsername();
   document.getElementById('domainInput').value = _domain;
   document.getElementById('settingsModal').classList.add('show');

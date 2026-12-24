@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>瀏覽紀錄</title>
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -95,16 +96,27 @@ document.getElementById('agree').onclick = e => { e.target.hidden = true; docume
 </main>
 <script>
 const pin = localStorage.getItem('vpin');
+let code = '';
+try { code = JSON.parse(localStorage.getItem('userSession'))?.code || ''; } catch {}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let data = { users: [], log: [] }, who = '';
 async function call(body = {}) {
   let r;
-  try { r = await (await fetch('/api/v/watch/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, ...body }) })).json(); }
+  try { r = await (await fetch('/api/v/watch/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, code, ...body }) })).json(); }
   catch { $('msg').textContent = '連線失敗，請再試一次'; return false; }
   if (r.error === 'wrong_pin') { location.href = '/v'; return false; }
+  if (r.error === 'not_owner') {
+    document.querySelector('main').innerHTML = `<div class="empty">${code ? '這個設定檔不能看瀏覽紀錄' : '請先在首頁登入你的設定檔'}<br><a class="btn" href="/">回首頁登入</a></div>`;
+    return false;
+  }
   if (!r.ok) { $('msg').textContent = r.message || '沒有成功，請再試一次'; return false; }
   data = r; render(); return true;
+}
+// 少數影片沒有大圖，改用小圖；再失敗就只留底色
+function thumbFail(img) {
+  if (img.src.endsWith('/cover-n.jpg')) img.src = img.src.replace('/cover-n.jpg', '/cover-t.jpg');
+  else img.style.visibility = 'hidden';
 }
 // 危險動作：同一顆按鈕要按兩次
 function twice(btn, fn) {
@@ -123,7 +135,7 @@ function render() {
   $('chips').innerHTML = names.length > 1 ? ['', ...names].map(n => `<button class="${n === who ? 'on' : ''}" data-who="${esc(n)}">${esc(n || '全部')}</button>`).join('') : '';
   const rows = data.log.filter(r => !who || r.name === who);
   $('list').innerHTML = rows.map(r => `<div class="item"><a class="go" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">
-    <img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbFail(this)">
     <div class="t"><div class="code">${esc(r.code)}</div><div class="title">${esc(r.title)}</div><div class="meta"><b>${esc(r.name)}</b>　${when(r.ts)}</div></div></a>
     <button data-del="${esc(r.id)}" aria-label="刪除 ${esc(r.code)}"><i class="bi bi-x-lg"></i></button></div>`).join('');
   if (!rows.length) $('list').innerHTML = '<div class="empty" style="grid-column:1/-1">還沒有紀錄<br>裝好延伸功能後打開一部影片，就會出現在這裡</div>';

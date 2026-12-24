@@ -3,6 +3,7 @@
 獨立模組、資料存在自己的檔案（$STATE_DIRECTORY/vwatch.json），不碰收藏庫的資料。
 要整套移除：還原到 git tag before-vwatch，並刪掉 vwatch.json。
 """
+import hmac
 import io
 import json
 import os
@@ -127,7 +128,22 @@ def register(app, auth, parse, clean_title, get_domain):
 
     def admin():
         data = request.get_json(force=True, silent=True) or {}
-        return data, auth(data)
+        return data, auth(data) or owner_only(data)
+
+    fails = {}
+
+    def owner_only(data):
+        """除了收藏庫密碼，還要是指定的設定檔（主機環境變數 VWATCH_OWNER）；沒設定就誰都看不到。"""
+        ip = request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?"
+        now = time.time()
+        recent = [t for t in fails.get(ip, []) if now - t < 900]
+        if len(recent) >= 20:
+            return jsonify({"error": "locked", "message": "嘗試太多次，15 分鐘後再試"}), 429
+        owner = os.environ.get("VWATCH_OWNER", "")
+        if owner and hmac.compare_digest(str(data.get("code", "")).encode(), owner.encode()):
+            return None
+        fails[ip] = recent + [now]
+        return jsonify({"error": "not_owner", "message": "這個設定檔不能看瀏覽紀錄"}), 403
 
     def dump():
         users = [{"token": t, "name": u["name"], "link": f"{base()}/v/join/{t}"} for t, u in _db["users"].items()]
@@ -191,6 +207,8 @@ def register(app, auth, parse, clean_title, get_domain):
         if err:
             return err
         act = data.get("act")
+        if act == "check":
+            return jsonify({"ok": True})
         with _lock:
             if act == "adduser":
                 name = str(data.get("name", "")).strip()[:20]
