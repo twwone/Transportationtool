@@ -57,7 +57,7 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
 <body>
 {% if join %}
 <main class="join" style="padding-top:max(28px,env(safe-area-inset-top))">
-  <div class="panel">
+  <div class="panel" id="intro">
     <h2>{{ join.name }}，開始前請先看這段</h2>
     <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>影片頁會多一顆「＋收藏」，按了會用你的名字把影片加進對方的收藏庫。<br><br>其他網站不會記錄。想停止時，按「•••」→「延伸功能」，把「清單」關掉或移除就好。</p>
     <button class="big" id="agree">我知道了，同意</button>
@@ -79,7 +79,19 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
   </div>
 </main>
 <script>
-document.getElementById('agree').onclick = e => { e.target.hidden = true; document.getElementById('steps').hidden = false; };
+const steps = () => { document.getElementById('intro').hidden = true; document.getElementById('steps').hidden = false; };
+document.getElementById('agree').onclick = steps;
+// 自己人（本機登入的管理設定檔）不用再看同意說明，直接進安裝步驟
+(async () => {
+  const pin = localStorage.getItem('vpin'); let code = '';
+  try { code = JSON.parse(localStorage.getItem('userSession')).code || ''; } catch {}
+  if (!pin || !code) return;
+  try {
+    const r = await (await fetch('/api/v/watch/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin, code, act: 'check' }) })).json();
+    if (r.ok) steps();
+  } catch {}
+})();
 </script>
 {% else %}
 <header><a class="btn" href="/v">‹ 收藏庫</a><h1>清單</h1><button id="reload">更新</button></header>
