@@ -59,7 +59,7 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
 <main class="join" style="padding-top:max(28px,env(safe-area-inset-top))">
   <div class="panel">
     <h2>{{ join.name }}，開始前請先看這段</h2>
-    <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>其他網站不會記錄。想停止時，按「•••」→「延伸功能」，把「瀏覽紀錄」關掉或移除就好。</p>
+    <p class="note">安裝後，你用這個瀏覽器在 missav 打開的影片會被記錄：番號、標題、時間和你的名字。<b>給你這條連結的人看得到這些紀錄</b>，保留 90 天。<br><br>影片頁會多一顆「＋收藏」，按了會用你的名字把影片加進對方的收藏庫。<br><br>其他網站不會記錄。想停止時，按「•••」→「延伸功能」，把「瀏覽紀錄」關掉或移除就好。</p>
     <button class="big" id="agree">我知道了，同意</button>
   </div>
   <div class="panel" id="steps" hidden>
@@ -69,10 +69,10 @@ ol { padding-left: 1.3em; line-height: 1.8; font-size: .92rem; }
       <li>往下滑，找到「延伸功能」，把 Chrome 和 Firefox 的開關都打開，按右上角的勾勾</li>
       <li>回到這一頁，按下面的「下載延伸功能」</li>
       <li>再按「•••」→「延伸功能」→「+」→ 選「從檔案安裝」，點 watch-log.zip</li>
-      <li>打開 missav，任選一部影片，出現「已記錄」就成功</li>
+      <li>打開 missav，任選一部影片，出現「已記錄」就成功；想收藏就按右下角的「＋收藏」</li>
       <li>要放桌面：在 missav 按「分享」→「加入主畫面」</li>
     </ol>
-    <p class="note" style="margin-top:8px">不同版本的按鈕名稱可能差一兩個字，找意思相近的就可以。</p>
+    <p class="note" style="margin-top:8px">不同版本的按鈕名稱可能差一兩個字，找意思相近的就可以。<br>裝過舊版的：先在「延伸功能」移除舊的「瀏覽紀錄」，再裝新的。</p>
     <a class="big" href="/api/v/watch/ext/{{ join.token }}.zip" download>下載延伸功能</a>
     <a class="big alt" href="/api/v/watch/ext/{{ join.token }}.xpi" download>裝不起來時，改用這個檔案</a>
     <a class="big alt" href="{{ join.site }}" target="_blank" rel="noopener">打開 missav</a>

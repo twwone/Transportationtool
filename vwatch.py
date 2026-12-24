@@ -47,7 +47,7 @@ def _is_video(mpath: str) -> bool:
 _CONTENT_JS = r"""(() => {
   const API = __API__, TOKEN = __TOKEN__;
   const SLUG = new RegExp(__SLUG__), PREFIX = new RegExp(__PREFIX__);
-  let done = '';
+  let done = '', btn = null, busy = false;
   const isVideo = () => {
     const s = location.pathname.toLowerCase().split('/').filter(Boolean);
     return s.length > 0 && s.length <= 3 && SLUG.test(s[s.length - 1]) && s.slice(0, -1).every(x => PREFIX.test(x));
@@ -55,30 +55,75 @@ _CONTENT_JS = r"""(() => {
   const toast = msg => {
     const d = document.createElement('div');
     d.textContent = msg;
-    Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '90px', transform: 'translateX(-50%)',
-      background: 'rgba(30,30,40,.95)', color: '#fff', font: '500 14px -apple-system,sans-serif',
+    Object.assign(d.style, { position: 'fixed', left: '50%', bottom: '150px', transform: 'translateX(-50%)',
+      background: 'rgba(30,30,40,.95)', color: '#fff', font: '500 14px -apple-system,sans-serif', whiteSpace: 'nowrap',
       padding: '10px 20px', borderRadius: '100px', zIndex: 2147483647, pointerEvents: 'none' });
     document.documentElement.appendChild(d);
     setTimeout(() => d.remove(), 2000);
   };
-  const post = async body => {
+  const post = async (api, data) => {
+    const body = JSON.stringify(data);
     try {
-      return await (await fetch(API, { method: 'POST', body })).json();
+      return await (await fetch(api, { method: 'POST', body })).json();
     } catch (e) {   // 網站的安全規則擋住時，改由擴充功能背景送
       return await new Promise(ok => {
-        try { chrome.runtime.sendMessage({ api: API, body }, r => ok(chrome.runtime.lastError ? null : r)); }
+        try { chrome.runtime.sendMessage({ api, body }, r => ok(chrome.runtime.lastError ? null : r)); }
         catch (e2) { ok(null); }
       });
     }
   };
+  const info = () => {
+    const og = document.querySelector('meta[property="og:title"]');
+    return { token: TOKEN, url: location.origin + location.pathname, title: (og && og.content) || document.title };
+  };
+  const fail = r => r && r.error === 'disabled' ? '功能已停用' : '沒有成功，請再試一次';
+
+  // ── 收藏按鈕 ──
+  const setBtn = saved => {
+    btn.dataset.saved = saved ? '1' : '';
+    btn.textContent = saved ? '✓ 已收藏' : '＋ 收藏';
+    btn.style.background = saved ? 'rgba(40,40,52,.92)' : '#bf5af2';
+  };
+  const showBtn = saved => {
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      Object.assign(btn.style, { position: 'fixed', right: '14px', bottom: '96px', zIndex: 2147483647, color: '#fff',
+        border: '1px solid rgba(255,255,255,.25)', borderRadius: '100px', padding: '0 18px', height: '44px', margin: 0,
+        font: '700 15px -apple-system,sans-serif', boxShadow: '0 4px 16px rgba(0,0,0,.45)', cursor: 'pointer' });
+      document.documentElement.appendChild(btn);
+    }
+    setBtn(saved);
+  };
+  const save = async () => {
+    if (busy || btn.dataset.saved) return;
+    busy = true; btn.textContent = '收藏中…';
+    const r = await post(API + '/fav', info());
+    busy = false;
+    if (!btn) return;
+    setBtn(!!(r && r.ok));
+    toast(r && r.ok ? (r.dup ? '已經在收藏庫了' : '已加入收藏庫') : fail(r));
+  };
+  // 在最外層先攔下按鈕的點擊，網站的彈出廣告就不會跟著被觸發
+  for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
+    window.addEventListener(t, e => {
+      if (!btn || e.target !== btn) return;
+      e.stopImmediatePropagation();
+      if (t === 'click') { e.preventDefault(); save(); }
+    }, { capture: true, passive: false });
+  }
+
   const tick = async () => {
     const path = location.pathname;
-    if (path === done || !isVideo()) return;
-    const og = document.querySelector('meta[property="og:title"]');
-    if (!og && !document.querySelector('video')) return;   // 還在載入或防機器人驗證頁
+    if (path === done) return;
+    if (btn) { btn.remove(); btn = null; }
+    if (!isVideo()) return;
+    if (!document.querySelector('meta[property="og:title"]') && !document.querySelector('video')) return;   // 還在載入或防機器人驗證頁
     done = path;
-    const r = await post(JSON.stringify({ token: TOKEN, url: location.origin + path, title: (og && og.content) || document.title }));
-    toast(r && r.ok ? '已記錄' : r && r.error === 'disabled' ? '記錄功能已停用' : '記錄失敗');
+    const r = await post(API, info());
+    if (location.pathname !== path) return;
+    toast(r && r.ok ? '已記錄' : fail(r));
+    if (!r || r.error !== 'disabled') showBtn(!!(r && r.fav));
   };
   tick();
   setInterval(tick, 1000);
@@ -95,10 +140,10 @@ _BG_JS = """chrome.runtime.onMessage.addListener((m, s, reply) => {
 def _build_ext(token: str, base: str, domains: list, mv: int) -> bytes:
     sites = [f"*://{p}{d}/*" for d in domains for p in ("", "*.")]
     man = {
-        "manifest_version": mv, "name": "瀏覽紀錄", "version": "1.0",
-        "description": "只在 missav 執行：打開影片時記錄番號、標題與時間",
+        "manifest_version": mv, "name": "瀏覽紀錄", "version": "1.1",
+        "description": "只在 missav 執行：打開影片時記錄番號、標題與時間，並可一鍵加入收藏庫",
         "icons": {"192": "icon.png"},
-        "content_scripts": [{"matches": sites, "js": ["content.js"], "run_at": "document_idle"}],
+        "content_scripts": [{"matches": sites, "js": ["content.js"], "run_at": "document_start"}],
     }
     if mv == 3:
         man["background"] = {"service_worker": "bg.js"}
@@ -122,7 +167,7 @@ def _build_ext(token: str, base: str, domains: list, mv: int) -> bytes:
     return buf.getvalue()
 
 
-def register(app, auth, parse, clean_title, get_domain):
+def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
     def base():
         return (os.environ.get("PUBLIC_BASE_URL") or request.host_url).rstrip("/")
 
@@ -171,35 +216,58 @@ def register(app, auth, parse, clean_title, get_domain):
         return Response(body, mimetype="application/zip" if kind == "zip" else "application/octet-stream",
                         headers={"Content-Disposition": f'attachment; filename="watch-log.{kind}"', "Cache-Control": "no-store"})
 
-    @app.route("/api/v/watch", methods=["POST"])
-    def vwatch_add():
-        """擴充功能回報。用純文字送 JSON，瀏覽器就不會先送 CORS 預檢。"""
-        def out(obj, code=200):
-            r = jsonify(obj)
-            r.status_code = code
-            r.headers["Access-Control-Allow-Origin"] = "*"
-            return r
+    def out(obj, code=200):
+        r = jsonify(obj)
+        r.status_code = code
+        r.headers["Access-Control-Allow-Origin"] = "*"
+        return r
+
+    def ext_request():
+        """驗證擴充功能送來的資料，回 (資料, 影片, 錯誤)。用純文字送 JSON，瀏覽器就不會先送 CORS 預檢。"""
         if (request.content_length or 0) > 8192:
-            return out({"error": "too_large"}, 413)
+            return None, None, out({"error": "too_large"}, 413)
         data = request.get_json(force=True, silent=True)
         if not isinstance(data, dict):
-            return out({"error": "bad_request"}, 400)
-        token = str(data.get("token", ""))
+            return None, None, out({"error": "bad_request"}, 400)
+        if str(data.get("token", "")) not in _db["users"]:
+            return None, None, out({"error": "disabled"}, 403)
         m = parse(str(data.get("url", ""))[:500])
+        if not m or not _is_video(m["mpath"]):
+            return None, None, out({"error": "not_video"}, 400)
+        return data, m, None
+
+    def video_url(m):
+        return f"https://{get_domain()}/{m['mpath']}"
+
+    @app.route("/api/v/watch/fav", methods=["POST"])
+    def vwatch_fav():
+        """影片頁的「＋收藏」：憑專屬連結的 token 加入收藏庫，只能加、不能看也不能刪。"""
+        data, m, err = ext_request()
+        if err:
+            return err
+        try:
+            _, dup = fav_add(video_url(m), str(data.get("title", ""))[:300], "", _db["users"][data["token"]]["name"])
+        except Exception as e:
+            app.logger.warning(f"vwatch_fav: {type(e).__name__}")
+            return out({"error": "store_unavailable"}, 503)
+        return out({"ok": True, "dup": dup})
+
+    @app.route("/api/v/watch", methods=["POST"])
+    def vwatch_add():
+        data, m, err = ext_request()
+        if err:
+            return err
+        token = data["token"]
         with _lock:
-            if token not in _db["users"]:
-                return out({"error": "disabled"}, 403)
-            if not m or not _is_video(m["mpath"]):
-                return out({"error": "not_video"}, 400)
             # 同一人重看同一部：只留一筆，移到最上面
             _db["log"] = [r for r in _db["log"] if not (r["t"] == token and r["slug"] == m["slug"])]
             _db["log"].insert(0, {
                 "id": secrets.token_hex(6), "t": token, "slug": m["slug"], "code": m["code"],
                 "title": clean_title(str(data.get("title", ""))[:300], m["code"]),
-                "url": f"https://{get_domain()}/{m['mpath']}", "img": m["img"], "ts": int(time.time()),
+                "url": video_url(m), "img": m["img"], "ts": int(time.time()),
             })
             _save()
-        return out({"ok": True})
+        return out({"ok": True, "fav": fav_has(video_url(m))})
 
     @app.route("/api/v/watch/admin", methods=["POST"])
     def vwatch_admin():

@@ -4720,9 +4720,33 @@ def _v_key(item: dict) -> str:
     m = _v_parse_missav(item.get("url", ""))
     return f"missav:{m['slug']}" if m else item.get("url", "")
 
+class _VStoreError(Exception):
+    """收藏資料庫讀寫失敗。一定要中斷，不能當成空清單，否則下一次存檔會蓋掉全部收藏。"""
+
+@app.errorhandler(_VStoreError)
+def _v_store_error(e):
+    app.logger.warning(f"vfav store: {e}")
+    return jsonify({"error": "store_unavailable", "message": "資料庫暫時連不上，請稍後再試"}), 503
+
+_v_lock = threading.RLock()   # 讀出→修改→寫回要一次做完，多人同時加才不會互相蓋掉
+
+def _v_redis(*cmd):
+    url   = os.environ.get("KV_REST_API_URL", "")
+    token = os.environ.get("KV_REST_API_TOKEN", "")
+    if not url or not token:
+        raise _VStoreError("未設定 KV")
+    try:
+        r = _requests.post(url, headers={"Authorization": f"Bearer {token}"}, json=list(cmd), timeout=5)
+        d = r.json()
+    except Exception as e:
+        raise _VStoreError(type(e).__name__) from e
+    if not r.ok or "result" not in d:
+        raise _VStoreError(f"HTTP {r.status_code}")
+    return d["result"]
+
 def _v_load() -> list:
     """讀清單；舊資料第一次讀到時順手補齊並寫回。"""
-    raw   = _redis_get(_V_KEY)
+    raw   = _v_redis("GET", _V_KEY)
     items = _json.loads(raw) if raw else []
     if any(i.get("v") != 2 for i in items):
         items = [_v_enrich(i) for i in items]
@@ -4730,7 +4754,31 @@ def _v_load() -> list:
     return items
 
 def _v_save(items: list):
-    _redis_set_perm(_V_KEY, _json.dumps(items, ensure_ascii=False))
+    _v_redis("SET", _V_KEY, _json.dumps(items, ensure_ascii=False))
+
+def _v_add_item(url: str, title: str = "", img: str = "", by: str = "") -> tuple[list, bool]:
+    """加入一筆收藏，回 (清單, 是否早就有了)。"""
+    new = {"id": secrets.token_hex(6), "url": url, "title": title.strip(), "img": img.strip(),
+           "by": by.strip()[:20], "ts": int(time.time())}
+    key   = _v_key(new)
+    items = _v_load()
+    if any(_v_key(i) == key for i in items):
+        return items, True
+    new = _v_enrich(new)          # 可能要連外查標題，放在鎖外面
+    with _v_lock:
+        items = _v_load()
+        if any(_v_key(i) == key for i in items):
+            return items, True
+        items.insert(0, new)
+        _v_save(items)
+    return items, False
+
+def _v_has(url: str) -> bool:
+    key = _v_key({"url": url})
+    try:
+        return any(_v_key(i) == key for i in _v_load())
+    except _VStoreError:
+        return False
 
 def _v_resp(items: list, **extra):
     return jsonify({"ok": True, "items": items, "domain": _v_domain(), **extra})
@@ -4756,21 +4804,8 @@ def v_add():
         return jsonify({"error": "missing_url"}), 400
     if not _re.match(r"^https?://", url, _re.I):
         url = "https://" + url
-    items = _v_load()
-    new = {
-        "id":    secrets.token_hex(6),
-        "url":   url,
-        "title": str(data.get("title", "")).strip(),
-        "img":   str(data.get("img", "")).strip(),
-        "by":    str(data.get("by", "")).strip()[:20],
-        "ts":    int(time.time()),
-    }
-    key = _v_key(new)
-    if any(_v_key(i) == key for i in items):
-        return _v_resp(items, dup=True)
-    items.insert(0, _v_enrich(new))
-    _v_save(items)
-    return _v_resp(items)
+    items, dup = _v_add_item(url, str(data.get("title", "")), str(data.get("img", "")), str(data.get("by", "")))
+    return _v_resp(items, **({"dup": True} if dup else {}))
 
 @app.route("/api/v/backfill", methods=["POST"])
 def v_backfill():
@@ -4784,13 +4819,14 @@ def v_backfill():
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda i: _v_lookup_title(i["code"]), todo))
     found = {i["id"]: res for i, res in zip(todo, results)}
-    items = _v_load()   # 查詢期間可能有人新增或刪除，重讀最新清單再合併
     filled = 0
-    for it in items:
-        if it["id"] in found and not (it.get("title") or "").strip():
-            _v_apply_title(it, found[it["id"]])
-            filled += bool(it.get("title"))
-    _v_save(items)
+    with _v_lock:
+        items = _v_load()   # 查詢期間可能有人新增或刪除，重讀最新清單再合併
+        for it in items:
+            if it["id"] in found and not (it.get("title") or "").strip():
+                _v_apply_title(it, found[it["id"]])
+                filled += bool(it.get("title"))
+        _v_save(items)
     return _v_resp(items, remaining=sum(_v_needs_title(i) for i in items), filled=filled)
 
 @app.route("/api/v/domain", methods=["POST"])
@@ -4811,13 +4847,14 @@ def v_del():
     if (err := _v_auth(data)):
         return err
     vid   = str(data.get("id", ""))
-    items = [i for i in _v_load() if i["id"] != vid]
-    _v_save(items)
+    with _v_lock:
+        items = [i for i in _v_load() if i["id"] != vid]
+        _v_save(items)
     return _v_resp(items)
 
 
 import vwatch   # 瀏覽紀錄（測試版），獨立模組
-vwatch.register(app, _v_auth, _v_parse_missav, _v_clean_title, _v_domain)
+vwatch.register(app, _v_auth, _v_parse_missav, _v_clean_title, _v_domain, _v_add_item, _v_has)
 
 
 # IATA airline code → ICAO operator code（for ADS-B callsign lookup）
