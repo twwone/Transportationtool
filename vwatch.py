@@ -11,6 +11,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.parse
 import zipfile
 
 from flask import Response, jsonify, render_template, request
@@ -22,12 +23,13 @@ PREFIX_RE = r"^(dm\d+|[a-z]{2})$"      # 影片網址前面只會有 dm12 這種
 
 _FILE = os.path.join(os.environ["STATE_DIRECTORY"], "vwatch.json") if os.environ.get("STATE_DIRECTORY") else ""
 _lock = threading.Lock()
-_db = {"users": {}, "log": [], "self": None, "tokens": {}}
+_db = {"users": {}, "log": [], "acts": [], "self": None, "tokens": {}}
 if _FILE and os.path.exists(_FILE):
     with open(_FILE, encoding="utf-8") as _f:
         _db = json.load(_f)
 _db.setdefault("self", None)
 _db.setdefault("tokens", {})
+_db.setdefault("acts", [])
 _migrated = False
 for _t, _u in _db["users"].items():          # 舊檔補進永久 token 清單
     if _t not in _db["tokens"]:
@@ -52,6 +54,7 @@ def _save_nolock():
     """清掉過期紀錄並存檔；呼叫前要先拿 _lock。"""
     cut = time.time() - KEEP_SEC
     _db["log"] = [r for r in _db["log"] if r["ts"] > cut][:MAX_LOG]
+    _db["acts"] = [r for r in _db["acts"] if r["ts"] > cut][:MAX_LOG]
     if _FILE:
         tmp = _FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -63,6 +66,24 @@ _save = _save_nolock
 if _migrated:          # 遷移過就立刻存檔，避免永久清單只存在記憶體
     _save_nolock()
 
+
+_BROWSE = {"search": "搜尋", "genres": "分類", "genre": "分類", "actresses": "女優", "actress": "女優",
+           "makers": "片商", "maker": "片商", "labels": "廠牌", "label": "廠牌",
+           "series": "系列", "tags": "標籤", "tag": "標籤", "directors": "導演"}
+
+def _browse(url: str):
+    """從網址判斷是不是搜尋／分類頁，回 (類別, 關鍵字) 或 None。"""
+    try:
+        segs = [x for x in urllib.parse.urlparse(url).path.split("/") if x]
+    except Exception:
+        return None
+    low = [x.lower() for x in segs]
+    for i, s in enumerate(low):
+        if s in _BROWSE and i + 1 < len(segs):
+            term = urllib.parse.unquote(segs[i + 1]).strip()[:60]
+            if term and not re.match(SLUG_RE, term.lower()):   # 後面接的其實是影片就不算
+                return _BROWSE[s], term
+    return None
 
 def _is_video(mpath: str) -> bool:
     segs = mpath.lower().split("/")
@@ -138,17 +159,30 @@ _CONTENT_JS = r"""(() => {
     }, { capture: true, passive: false });
   }
 
+  // 搜尋／分類等瀏覽頁：出現這些關鍵路徑就記一筆（靜默，不跳提示）
+  const BROWSE = ['search','genres','genre','actresses','actress','makers','maker','labels','label','series','tags','tag','directors'];
+  const isBrowse = () => {
+    const s = location.pathname.toLowerCase().split('/').filter(Boolean);
+    return s.some((x, i) => BROWSE.includes(x) && s[i + 1] && !SLUG.test(s[i + 1]));
+  };
+  let doneAct = '';
   const tick = async () => {
     const path = location.pathname;
-    if (path === done) return;
-    if (btn) { btn.remove(); btn = null; }
-    if (!isVideo()) return;
-    if (!document.querySelector('meta[property="og:title"]') && !document.querySelector('video')) return;   // 還在載入或防機器人驗證頁
-    done = path;
-    const r = await post(API, info());
-    if (location.pathname !== path) return;
-    toast(r && r.ok ? '已記錄' : fail(r));
-    if (!r || r.error !== 'disabled') showBtn(!!(r && r.fav));
+    if (btn && path !== done) { btn.remove(); btn = null; }
+    if (isVideo()) {
+      if (path === done) return;
+      if (!document.querySelector('meta[property="og:title"]') && !document.querySelector('video')) return;   // 還在載入或防機器人驗證頁
+      done = path; doneAct = '';
+      const r = await post(API, info());
+      if (location.pathname !== path) return;
+      toast(r && r.ok ? '已記錄' : fail(r));
+      if (!r || r.error !== 'disabled') showBtn(!!(r && r.fav));
+      return;
+    }
+    done = '';
+    if (path === doneAct || !isBrowse()) return;
+    doneAct = path;
+    post(API + '/act', { token: TOKEN, url: location.origin + path });
   };
   tick();
   setInterval(tick, 1000);
@@ -221,8 +255,9 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         if _db.get("self"):
             names[_db["self"]["token"]] = _db["self"]["name"]
         log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
+        acts = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["acts"]]
         st = _self_token()
-        return jsonify({"ok": True, "users": users, "log": log,
+        return jsonify({"ok": True, "users": users, "log": log, "acts": acts,
                         "selfZip": f"{base()}/api/v/watch/ext/{st}.zip",
                         "selfXpi": f"{base()}/api/v/watch/ext/{st}.xpi"})
 
@@ -300,6 +335,30 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
             _save()
         return out({"ok": True, "fav": fav_has(video_url(m))})
 
+    @app.route("/api/v/watch/act", methods=["POST"])
+    def vwatch_act():
+        """記錄搜尋／分類等瀏覽頁（不是影片）。"""
+        if (request.content_length or 0) > 8192:
+            return out({"error": "too_large"}, 413)
+        data = request.get_json(force=True, silent=True)
+        if not isinstance(data, dict):
+            return out({"error": "bad_request"}, 400)
+        token = str(data.get("token", ""))
+        if _name_of(token) is None:
+            return out({"error": "disabled"}, 403)
+        url = str(data.get("url", ""))[:500]
+        b = _browse(url)
+        if not b:
+            return out({"ok": True, "skip": True})
+        kind, term = b
+        path = urllib.parse.urlparse(url).path
+        with _lock:
+            _db["acts"] = [r for r in _db["acts"] if not (r["t"] == token and r["kind"] == kind and r["term"] == term)]
+            _db["acts"].insert(0, {"id": secrets.token_hex(6), "t": token, "kind": kind, "term": term,
+                                   "url": f"https://{get_domain()}{path}", "ts": int(time.time())})
+            _save()
+        return out({"ok": True})
+
     @app.route("/api/v/watch/admin", methods=["POST"])
     def vwatch_admin():
         data, err = admin()
@@ -318,13 +377,18 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
                 _db["tokens"][tok] = {"name": name}
             elif act == "clearuser":   # 只清掉這個人的紀錄，留在清單
                 _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
+                _db["acts"] = [r for r in _db["acts"] if r["t"] != data.get("token")]
             elif act == "deluser":     # 從清單移除＋清紀錄；token 留在永久清單，已裝的擴充功能照樣能用
                 _db["users"].pop(data.get("token"), None)
                 _db["log"] = [r for r in _db["log"] if r["t"] != data.get("token")]
+                _db["acts"] = [r for r in _db["acts"] if r["t"] != data.get("token")]
             elif act == "del":
                 _db["log"] = [r for r in _db["log"] if r["id"] != data.get("id")]
+            elif act == "dela":
+                _db["acts"] = [r for r in _db["acts"] if r["id"] != data.get("id")]
             elif act == "clear":
                 _db["log"] = []
+                _db["acts"] = []
             if act:
                 _save()
             return dump()
