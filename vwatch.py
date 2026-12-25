@@ -71,6 +71,10 @@ _BROWSE = {"search": "搜尋", "genres": "分類", "genre": "分類", "actresses
            "makers": "片商", "maker": "片商", "labels": "廠牌", "label": "廠牌",
            "series": "系列", "tags": "標籤", "tag": "標籤", "directors": "導演"}
 
+# 廣告彈窗頁：不收也不顯示，之後看到新的加在這裡（比對去掉語言前綴後的第一段）
+_ADS = {"pop", "popup", "popunder"}
+
+
 def _act_label(path: str):
     """從路徑給一個 (類別, 關鍵字)。認不出的歸「其他」＋去掉語言前綴的原始路徑。
     首頁之類沒有內容的回 None。分類規則之後可隨時調整，會套用到已收集的舊資料。"""
@@ -84,7 +88,7 @@ def _act_label(path: str):
             if term and not re.match(SLUG_RE, term.lower()):   # 後面接的其實是影片就不算
                 return _BROWSE[s], term
     rest = [urllib.parse.unquote(seg) for seg, lo in zip(segs, low) if not re.match(PREFIX_RE, lo)]
-    if not rest:
+    if not rest or rest[0].lower() in _ADS:
         return None
     return "其他", "/".join(rest).strip()[:60]
 
@@ -260,10 +264,13 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
         log = [{**{k: v for k, v in r.items() if k != "t"}, "name": names.get(r["t"], "（已移除）")} for r in _db["log"]]
         def _act_row(r):
             path = r.get("path") or urllib.parse.urlparse(r.get("url", "")).path
-            kind, term = _act_label(path) or ("其他", path)
+            label = _act_label(path)
+            if not label:      # 廣告等不算紀錄的，舊資料也一併不顯示
+                return None
+            kind, term = label
             return {"id": r["id"], "name": names.get(r["t"], "（已移除）"), "kind": kind, "term": term,
                     "url": f"https://{get_domain()}{path}", "ts": r["ts"]}
-        acts = [_act_row(r) for r in _db["acts"]]
+        acts = [a for a in map(_act_row, _db["acts"]) if a]
         st = _self_token()
         return jsonify({"ok": True, "users": users, "log": log, "acts": acts,
                         "selfZip": f"{base()}/api/v/watch/ext/{st}.zip",
