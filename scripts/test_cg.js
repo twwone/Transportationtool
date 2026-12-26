@@ -18,10 +18,12 @@ const tests = {
     assert.deepStrictEqual(run({ seats: 180, holds: h(501) }).over, []);
     assert.deepStrictEqual(run({ seats: 180, holds: h(1498) }).over, ['h5']);
   },
-  '任何一格空白、亂填、負數都是資料不足': () => {
+  '空白、亂填、負數是資料不足（小孩／嬰兒留空當 0 並標記）': () => {
     for (const bad of ['', null, undefined, ' ', 'abc', '-5', NaN, '.']) {
       for (const h of CG.HOLDS) assert.strictEqual(run({ holds: { ...mk({}).holds, [h]: bad } }).level, 'missing');
-      for (const i of [0, 1, 2]) for (const k of ['a', 'c', 'i']) { const z = zones(50, 50, 50); z[i][k] = bad; assert.strictEqual(run({ zones: z }).level, 'missing'); }
+      for (const i of [0, 1, 2]) for (const k of ['a', 'c', 'i']) { const z = zones(50, 50, 50); z[i][k] = bad;
+        const blankKid = k !== 'a' && (bad == null || String(bad).trim() === '');
+        const res = run({ zones: z }); assert.strictEqual(res.level === 'missing', !blankKid); if (blankKid) assert(res.zeroed && res.mid === run({}).mid); }
       for (const k of Object.keys(S)) assert.strictEqual(run({}, { [k]: bad }).level, 'missing');
     }
     assert.strictEqual(run({ seats: null }).level, 'missing');

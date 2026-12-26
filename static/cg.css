@@ -12,6 +12,7 @@ html, body { height:auto !important; overflow:visible !important; }   /* loadshe
 .cg-range { font-size:0.98rem; font-weight:700; margin-top:5px; line-height:1.45; }
 .cg-lines div { font-size:0.86rem; line-height:1.5; margin-top:6px; color:#e2e4e7; }
 .cg-lines .bad { color:#ff5c78; font-weight:700; }
+.cg-lines .note { color:var(--sub); font-size:0.8rem; }
 .cg-foot { font-size:0.74rem; color:var(--sub); margin-top:10px; }
 
 #cgChart svg { display:block; width:100%; height:auto; background:#0e1013; border-radius:4px; }
