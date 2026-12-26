@@ -112,17 +112,18 @@ if (typeof module !== 'undefined') module.exports = CG;
 /* ── 畫面 ── */
 if (typeof document !== 'undefined') (() => {
   const $ = id => document.getElementById(id);
-  const IMPORT_KEY = 'cg_import', FORM_KEY = 'cg_form', SET_KEY = 'cg_settings_v1';
+  const IMPORT_KEY = 'cg_import', SEAT_KEY = 'cg_seats', SET_KEY = 'cg_settings_v1';
   const load = (st, k) => { try { return JSON.parse(st.getItem(k)) || null; } catch (e) { return null; } };
   const save = (st, k, v) => { try { st.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const blank = () => ({ ac: 'A320', flight: '', seats: null, holds: {}, zones: [{}, {}, {}], auto: [], left: 0 });
-  /* 帶入的資料由 /loadsheet 的按鈕寫入（12 小時內有效，免得算到昨天的班）；在這頁改過的另存，重新整理不會不見 */
+  const blank = () => ({ ac: 'A320', flight: '', seats: null, holds: {}, zones: [{}, {}, {}], left: 0 });
+  /* 帶入的資料由 /loadsheet 的按鈕寫入（12 小時內有效，免得算到昨天的班）；艙重與人數只在 W&B 改，這頁只能選座位數 */
   const KEEP_MS = 12 * 3600 * 1000;
   let d = blank();
   function pull() {
-    const imp = load(localStorage, IMPORT_KEY), form = load(sessionStorage, FORM_KEY);
+    const imp = load(localStorage, IMPORT_KEY), seat = load(sessionStorage, SEAT_KEY);
     const ok = imp && Date.now() - imp.at < KEEP_MS;
-    d = { ...blank(), ...(form && (!ok || form.at === imp.at) ? form : ok ? imp : {}) };
+    d = { ...blank(), ...(ok ? imp : {}) };
+    if (d.at && seat && seat.at === d.at) d.seats = seat.seats;
     /* LDM 沒讀到座位數：先用 180 座算，再跟伺服器要這班的 LDM 結果 */
     if (d.at && !d.seats) { d.seats = 180; d.guess = true; }
     if (d.guess && d.notion) fetchSeats(d.at, d.notion);
@@ -134,7 +135,7 @@ if (typeof document !== 'undefined') (() => {
       if (a.type === 'A321') d.ac = 'A321';
       else if (a.seats === 180 || a.seats === 186) { d.seats = a.seats; d.guess = false; }
       else return;
-      edited();
+      render();
     } catch (e) { /* 讀不到就維持 180 座並註明 */ }
   }
   let set = { ...CG.DEFAULTS, ...(load(localStorage, SET_KEY) || {}) };
@@ -142,11 +143,8 @@ if (typeof document !== 'undefined') (() => {
   const holdName = h => 'HOLD ' + h[1];
 
   function fill() {
-    document.querySelectorAll('[data-hold]').forEach(el => { el.value = d.holds[el.dataset.hold] ?? ''; });
-    document.querySelectorAll('[data-z]').forEach(el => { el.value = d.zones[el.dataset.z][el.dataset.k] ?? ''; });
     document.querySelectorAll('[data-set]').forEach(el => { el.value = set[el.dataset.set]; });
-    document.querySelectorAll('[data-hold],[data-z]').forEach(el => el.classList.toggle('auto', d.auto.includes(el.id)));
-    $('cgFlight').textContent = d.at ? `已帶入 ${d.flight || ''} ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '';
+    $('cgFlight').textContent = d.at ? ` · 已帶入 ${d.flight || ''} ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '';
   }
 
   const show0 = lv => ['green', 'yellow', 'red'].includes(lv);
@@ -156,8 +154,8 @@ if (typeof document !== 'undefined') (() => {
     const box = $('cgResult'), lines = [];
     let level = r.level, title, range = '';
     if (level === 'unsupported') title = 'A321 不支援';
-    else if (level === 'missing') { title = '資料不足'; range = '請補：' + r.missing.join('、'); }
-    else if (d.left) { level = 'missing'; title = '資料不足'; range = d.left > 0 ? `行李還有 ${d.left} 件未分配艙位，各艙重量不完整` : `各艙行李比總件數多 ${-d.left} 件`; lines.push(['', '請回去按 COMPUTE 分配完再進來，或在下方改成正確的艙重。']); }
+    else if (level === 'missing') { title = '資料不足'; range = d.at ? '請回 W&B 補：' + r.missing.join('、') : '請從 W&B 的 RESULT 按 CG ESTIMATE 進來'; }
+    else if (d.left) { level = 'missing'; title = '資料不足'; range = d.left > 0 ? `行李還有 ${d.left} 件未分配艙位，各艙重量不完整` : `各艙行李比總件數多 ${-d.left} 件`; lines.push(['', '請回 W&B 按 COMPUTE 分配完再進來。']); }
     else {
       title = { green: '大概在範圍內', yellow: '靠近邊緣', red: '可能超出' }[level];
       range = `約 ${f1(r.lo)}% 到 ${f1(r.hi)}% MAC，${r.side}`;
@@ -169,7 +167,7 @@ if (typeof document !== 'undefined') (() => {
       }
     }
     if (show0(level)) {
-      if (d.guess) lines.push(['note', '座位數沒讀到，先用 180 座算；186 座請在下方改。']);
+      if (d.guess) lines.push(['note', '座位數沒讀到，先用 180 座算；186 座請在設定改。']);
       if (r.zeroed) lines.push(['note', '小孩、嬰兒沒填的當 0 人。']);
     }
     (r.over || []).forEach(h => lines.push(['bad', `${holdName(h)} 超過上限 ${f0(max[h])} kg`]));
@@ -180,12 +178,6 @@ if (typeof document !== 'undefined') (() => {
     $('cgLines').innerHTML = lines.map(([c, t]) => `<div class="${c}">${t}</div>`).join('');
 
     document.querySelectorAll('.cg-seat').forEach(b => { const on = +b.dataset.seats === d.seats; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
-    CG.HOLDS.forEach(h => {
-      $('max-' + h).textContent = h === 'h5' && !d.seats ? '上限依座位數' : `上限 ${f0(max[h])}`;
-      $('hold-' + h).closest('.si-field').classList.toggle('invalid', (r.over || []).includes(h));
-    });
-    $('cgZoneC').textContent = d.seats === 186 ? '22–32 排' : d.seats === 180 ? '22–31 排' : '22 排起';
-    $('cgInputs').hidden = r.level === 'unsupported';
     $('cgChanged').hidden = !Object.keys(CG.DEFAULTS).some(k => CG.num(set[k]) !== CG.DEFAULTS[k]);
     const show = ok && level !== 'missing';
     $('cgChartCard').hidden = !show;
@@ -223,18 +215,11 @@ if (typeof document !== 'undefined') (() => {
     $('cgChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="重心圖：ZFW ${f0(r.zfw)} 公斤，約 ${f1(r.lo)}% 到 ${f1(r.hi)}% MAC">${o.join('')}</svg>`;
   }
 
-  function edited() { save(sessionStorage, FORM_KEY, d); render(); }
   document.addEventListener('input', e => {
     const el = e.target, t = el.dataset;
-    if (t.set) { set[t.set] = el.value; save(localStorage, SET_KEY, set); render(); return; }
-    if (t.hold) { d.holds[t.hold] = el.value; d.left = 0; }   // 手動改了艙重，就以這頁為準
-    else if (t.z) d.zones[t.z][t.k] = el.value;
-    else return;
-    d.auto = d.auto.filter(id => id !== el.id);
-    el.classList.remove('auto');
-    edited();
+    if (t.set) { set[t.set] = el.value; save(localStorage, SET_KEY, set); render(); }
   });
-  document.querySelectorAll('.cg-seat').forEach(b => b.addEventListener('click', () => { d.seats = +b.dataset.seats; d.guess = false; edited(); }));
+  document.querySelectorAll('.cg-seat').forEach(b => b.addEventListener('click', () => { d.seats = +b.dataset.seats; d.guess = false; if (d.at) save(sessionStorage, SEAT_KEY, { at: d.at, seats: d.seats }); render(); }));
   $('cgReset').addEventListener('click', () => { set = { ...CG.DEFAULTS }; try { localStorage.removeItem(SET_KEY); } catch (e) {} fill(); render(); });
   /* 從 /loadsheet 進來的，返回時退回原頁（保留選好的航班） */
   $('cgBack').addEventListener('click', e => {

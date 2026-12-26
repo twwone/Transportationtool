@@ -316,18 +316,17 @@
 /* 重心概估：只讀現有資料。沒填行李總數時艙重不完整，留空給人補，不帶 0。
    用 localStorage：AA STAFF App 每頁是獨立 WebView，sessionStorage 不共用；at 讓重複使用的 /cg 頁知道有新資料 */
 document.getElementById('cgBtn').addEventListener('click', () => {
-  const d = lirData(), has = v('totalPcs') > 0, holds = {}, auto = [];
+  const d = lirData(), has = v('totalPcs') > 0, holds = {};
   /* 重開頁面後沒有選中航班，用存檔裡記住的那班找人數 */
   const fl = lirActive() || (_cgo && _cgo.flight) || '', fd = (_ldmFlights.find(x => x.flight === fl) || {});
   const p = lirPax() || lirPaxAll()[(_ldmDate || ldmDateStr(0)) + ':' + fl] || null;
-  if (has) [1, 3, 4, 5].forEach(n => { holds['h' + n] = (d.holds['HOLD' + n] || {}).kg ?? null; auto.push('hold-h' + n); });
+  if (has) [1, 3, 4, 5].forEach(n => { holds['h' + n] = (d.holds['HOLD' + n] || {}).kg ?? null; });
   const zones = [0, 1, 2].map(i => { const z = (p && p.z && p.z[i]) || {};
-    ['a', 'c', 'i'].forEach(k => { if (z[k] != null) auto.push('pax-' + i + k); });
     return { a: z.a ?? null, c: z.c ?? null, i: z.i ?? null }; });
   const left = has ? v('totalPcs') - Object.values(holdPcs).reduce((a, b) => a + b, 0) : 0;
   try {
     localStorage.setItem('cg_import', JSON.stringify({ at: Date.now(), ac: d.ac, flight: lirActive() ? d.flight : fl, notion: fd.notion_id || '',
-      seats: [180, 186].includes(d.seats) ? d.seats : null, holds, zones, auto, left }));
+      seats: [180, 186].includes(d.seats) ? d.seats : null, holds, zones, left }));
   } catch (e) {}
   location.href = '/cg{{ '?from=wb' if standalone else '' }}';
 });

@@ -27,12 +27,7 @@ html, body { height:auto !important; overflow:visible !important; }   /* loadshe
 .cg-seats { display:flex; gap:6px; margin-bottom:8px; }
 .cg-seat { flex:1; padding:10px 0; border-radius:5px; font-size:0.9rem; font-weight:700; color:var(--ink); background:var(--btn-white); border:1px solid var(--btn-white-edge); cursor:pointer; }
 .cg-seat.active { background:var(--btn-blue); border-color:var(--btn-blue-edge); color:#fff; }
-.cg-holds { display:grid; grid-template-columns:1fr 1fr; gap:8px 6px; }
-.cg-max { font-size:0.7rem; color:var(--sub); margin:3px 2px 0; text-align:right; }
-.si-input { font-size:16px; padding:11px 0; } .si-input.auto { color:var(--yellow); }
-.cg-pax { display:grid; grid-template-columns:auto 1fr 1fr 1fr; gap:6px; align-items:center; }
-.cg-pax > b { font-size:0.74rem; color:var(--sub); text-align:center; }
-.cg-pax > span { font-size:0.84rem; font-weight:700; padding-right:4px; } .cg-pax small { display:block; font-size:0.7rem; font-weight:500; color:var(--sub); }
+.si-input { font-size:16px; padding:11px 0; }
 .cg-hint { font-size:0.74rem; color:var(--sub); line-height:1.5; margin-top:8px; }
 details.card > summary { list-style:none; cursor:pointer; margin-bottom:0; } details.card > summary::-webkit-details-marker { display:none; }
 details.card:not([open]) { padding-bottom:0; } details.card:not([open]) > summary { border-bottom:none; } details.card[open] > summary { margin-bottom:8px; }
@@ -45,5 +40,7 @@ details.card[open] > summary .bi { transform:rotate(180deg); }
 .cg-reset { width:100%; margin-top:8px; padding:10px 0; border-radius:5px; font-weight:700; color:var(--ink); background:var(--btn-white); border:1px solid var(--btn-white-edge); cursor:pointer; }
 @media (min-width:768px) {
   .content { max-width:920px; padding:14px 16px 32px; }
-  .cg-cols { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; align-items:start; }
+  /* 左：結果＋設定；右：重心圖 */
+  .cg-cols { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; gap:0 14px; align-items:start; }
+  #cgResult, #cgSettings { grid-column:1; } #cgChartCard { grid-column:2; grid-row:1 / span 2; }
 }
