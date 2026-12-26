@@ -1038,6 +1038,12 @@ def loadsheet_app():
     return render_template("loadsheet.html", standalone=True)
 
 
+@app.route("/cg")
+def cg_estimate():
+    """A320 重心概估（測試版）：從 /loadsheet 的 RESULT 進入，計算都在前端，不經後端"""
+    return render_template("cg.html", back="/wb" if request.args.get("from") == "wb" else "/loadsheet")
+
+
 @app.route("/lt")
 def loadsheet_app_legacy():
     """舊網址：已加到主畫面的舊圖示點開仍可用"""
