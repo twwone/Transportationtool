@@ -180,38 +180,42 @@ if (typeof document !== 'undefined') (() => {
     document.querySelectorAll('.cg-seat').forEach(b => { const on = +b.dataset.seats === d.seats; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
     $('cgChanged').hidden = !Object.keys(CG.DEFAULTS).some(k => CG.num(set[k]) !== CG.DEFAULTS[k]);
     const show = ok && level !== 'missing';
-    $('cgChartCard').hidden = !show;
-    if (show) { $('cgZfw').textContent = `ZFW ${f0(r.zfw)} kg`; chart(r); }
+    $('cgChartCard').hidden = $('cgTable').hidden = !show;
+    if (show) {
+      const dow = CG.num(set.dow), t1 = kg => f1(kg / 1000);
+      $('cgDow').textContent = t1(dow); $('cgDocg').textContent = f1(CG.num(set.cg));
+      $('cgPay').textContent = t1(r.zfw - dow);
+      $('cgZfw').textContent = t1(r.zfw); $('cgZfcg').textContent = f1(r.mid);
+      $('cgZfRow').classList.toggle('out', level === 'red');
+      chart(r, dow, CG.num(set.cg));
+    }
   }
 
-  /* 橫軸指數、縱軸重量；實線＝有來源，虛線＝假設 */
-  function chart(r) {
-    const W = 360, H = 300, L = 30, R = 8, T = 24, B = 34;
-    const y0 = Math.min(40000, Math.floor(r.zfw / 5000) * 5000), y1 = Math.max(70000, Math.ceil((r.zfw + 2000) / 5000) * 5000);
-    const x0 = Math.min(CG.macIdx(14, y1), r.idx[0] - 4), x1 = Math.max(CG.macIdx(41, y1), r.idx[2] + 4);
+  /* 版面比照 Flysmart+ Loadsheet 結果頁：橫軸是指數（不標數字），%MAC 每 2% 一條扇形線、刻度在上方；
+     重量每 10 T 一條橫線、每 5 T 一個短刻度；包線上緣標 MZFW，白點 DOW、綠點 ZFW（超限變紅變大） */
+  function chart(r, dow, docg) {
+    const W = 360, H = 400, L = 26, R = 10, T = 24, B = 12;
+    const y0 = Math.min(40000, Math.floor(Math.min(dow, r.zfw) / 5000) * 5000), y1 = Math.max(r.mzfw, r.zfw) + 3000;
+    const x0 = Math.min(CG.macIdx(11.6, y1), r.idx[0] - 4), x1 = Math.max(CG.macIdx(44.6, y1), r.idx[2] + 4);
     const X = i => L + (i - x0) / (x1 - x0) * (W - L - R), Y = w => H - B - (w - y0) / (y1 - y0) * (H - T - B);
-    const pt = (p, w) => `${X(CG.macIdx(p, w)).toFixed(1)},${Y(w).toFixed(1)}`;
-    const o = [];
-    const ws = [y0, ...CG.FRONT.map(p => p[0]).filter(w => w > y0 && w < y1), y1];
-    const fl = ws.map(w => pt(CG.front(w), w));
-    o.push(`<polygon points="${fl.join(' ')} ${pt(CG.AFT, y1)} ${pt(CG.AFT, y0)}" class="zone"/>`);
-    for (let w = Math.ceil(y0 / 10000) * 10000; w <= y1; w += 10000)
-      o.push(`<line x1="${L}" x2="${W - R}" y1="${Y(w)}" y2="${Y(w)}" class="grid"/><text x="${L - 4}" y="${Y(w) + 4}" text-anchor="end">${w / 1000}t</text>`);
-    for (let i = Math.ceil(x0 / 20) * 20; i <= x1; i += 20)
-      o.push(`<text x="${X(i)}" y="${H - B + 14}" text-anchor="middle">${i}</text>`);
-    [15, 20, 25, 30, 35, 40].forEach(p => {
-      const [ax, ay] = pt(p, y0).split(','), [bx, by] = pt(p, y1).split(',');
-      o.push(`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="fan"/><text x="${bx}" y="${T - 7}" text-anchor="middle">${p}%</text>`);
-    });
-    o.push(`<polyline points="${fl.join(' ')}" class="lim"/>`);
-    o.push(`<polyline points="${pt(CG.AFT, y0)} ${pt(CG.AFT, y1)}" class="lim dash"/>`);
-    o.push(`<line x1="${L}" x2="${W - R}" y1="${Y(r.mzfw)}" y2="${Y(r.mzfw)}" class="mz dash"/>`);
-    const lx = w => X(CG.macIdx(CG.front(w), w)) - 6, rx = w => X(CG.macIdx(CG.AFT, w)) + 6, lw = y0 + (y1 - y0) * 0.06;
-    o.push(`<text x="${lx(lw)}" y="${Y(lw)}" text-anchor="end" class="tl">前限</text><text x="${rx(lw)}" y="${Y(lw)}" class="tl">後限（假設）</text>`);
-    o.push(`<text x="${W - R}" y="${Y(r.mzfw) - 4}" text-anchor="end" class="tm">MZFW</text>`);
-    o.push(`<text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle">指數（Index）</text>`);
-    const y = Y(r.zfw), [a, m, b] = r.idx.map(X);
-    o.push(`<path d="M${a} ${y}H${b}M${a} ${y - 6}V${y + 6}M${b} ${y - 6}V${y + 6}" class="bar"/><circle cx="${m}" cy="${y}" r="6" class="dot"/>`);
+    const xy = (p, w) => [X(CG.macIdx(p, w)), Y(w)], pt = (p, w) => xy(p, w).map(n => n.toFixed(1)).join(',');
+    const o = [`<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" class="ax"/>`];
+    for (let w = Math.ceil(y0 / 5000) * 5000; w <= y1; w += 5000) {
+      const big = w % 10000 === 0;
+      o.push(`<line x1="${L - 3}" x2="${big ? W - R : L}" y1="${Y(w)}" y2="${Y(w)}" class="ax"/>`);
+      if (big) o.push(`<text x="${L - 5}" y="${Y(w) + 4}" text-anchor="end">${w / 1000}</text>`);
+    }
+    for (let p = 13; p <= 43; p += 2) {
+      const [ax, ay] = xy(p, y0), [bx, by] = xy(p, y1);
+      o.push(`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" class="ax"/><text x="${bx}" y="${T - 6}" text-anchor="middle">${p}</text>`);
+    }
+    const ws = [y0, ...CG.FRONT.map(p => p[0]).filter(w => w > y0 && w < r.mzfw), r.mzfw];
+    o.push(`<polyline points="${ws.map(w => pt(CG.front(w), w)).join(' ')} ${pt(CG.AFT, r.mzfw)} ${pt(CG.AFT, y0)}" class="env"/>`);
+    const mid = (xy(CG.front(r.mzfw), r.mzfw)[0] + xy(CG.AFT, r.mzfw)[0]) / 2;
+    o.push(`<text x="${mid}" y="${Y(r.mzfw) - 5}" text-anchor="middle" class="lbl">MZFW = ${Math.round(r.mzfw)} kg</text>`);
+    const [dx, dy] = xy(docg, dow), y = Y(r.zfw), [a, m, b] = r.idx.map(X), out = r.level === 'red';
+    o.push(`<circle cx="${dx}" cy="${dy}" r="5" class="dow"/>`);
+    o.push(`<g class="zf${out ? ' out' : ''}"><path d="M${a} ${y}H${b}M${a} ${y - 5}V${y + 5}M${b} ${y - 5}V${y + 5}"/><circle cx="${m}" cy="${y}" r="${out ? 6 : 5}"/></g>`);
     $('cgChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="重心圖：ZFW ${f0(r.zfw)} 公斤，約 ${f1(r.lo)}% 到 ${f1(r.hi)}% MAC">${o.join('')}</svg>`;
   }
 

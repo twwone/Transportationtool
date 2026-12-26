@@ -27,16 +27,24 @@
 </div>
 
 <div class="content"><div class="cg-cols">
-  <div class="cg-result missing" id="cgResult" aria-live="polite">
-    <div class="cg-title" id="cgTitle">資料不足</div>
-    <div class="cg-range" id="cgRange"></div>
-    <div class="cg-lines" id="cgLines"></div>
-    <div class="cg-foot">概估，未計燃油，非放行用<span id="cgFlight"></span></div>
-  </div>
-  <div class="card" id="cgChartCard" hidden>
-    <div class="card-title">重心圖<span class="cg-note" id="cgZfw"></span></div>
+  <div class="cg-panel" id="cgChartCard" hidden>
     <div id="cgChart"></div>
-    <div class="cg-hint">黃點是中值，橫條是低到高。虛線是假設值。</div>
+  </div>
+  <div class="cg-panel cg-res">
+    <table class="cg-table" id="cgTable" hidden>
+      <thead><tr><th></th><th>Weight <i>T</i></th><th>CG <i>%</i></th></tr></thead>
+      <tbody>
+        <tr><th>DOW / DOCG</th><td id="cgDow"></td><td id="cgDocg"></td></tr>
+        <tr><th>PAYLOAD</th><td id="cgPay"></td><td></td></tr>
+        <tr class="hl" id="cgZfRow"><th>ZFW / ZFWCG</th><td id="cgZfw"></td><td id="cgZfcg"></td></tr>
+      </tbody>
+    </table>
+    <div class="cg-result missing" id="cgResult" aria-live="polite">
+      <div class="cg-title" id="cgTitle">資料不足</div>
+      <div class="cg-range" id="cgRange"></div>
+      <div class="cg-lines" id="cgLines"></div>
+      <div class="cg-foot">概估，未計燃油，非放行用<span id="cgFlight"></span></div>
+    </div>
   </div>
 
   <details class="card" id="cgSettings">
@@ -52,7 +60,7 @@
       <div class="si-field wide"><label class="si-field-label" for="set-mzfw">MZFW</label><select id="set-mzfw" data-set="mzfw"><option value="62500">62,500 kg</option><option value="65300">65,300 kg（A320neo）</option></select></div>
     </div>
     <button type="button" class="cg-reset" id="cgReset">恢復預設</button>
-    <div class="cg-hint">後限 37% 是假設值。前限取自 Airbus 教材算例。各艙與客艙位置是依 Airbus 公開手冊的圖估算，不是公司資料。客艙分區依 Z2 表單，FD、AK 尚未確認。</div>
+    <div class="cg-hint">圖上的點是中值，橫條是估算誤差（低到高）。後限 37% 是假設值。前限取自 Airbus 教材算例。各艙與客艙位置是依 Airbus 公開手冊的圖估算，不是公司資料。客艙分區依 Z2 表單，FD、AK 尚未確認。</div>
   </details>
 </div></div>
 <script src="/static/cg.js?v={{ asset_ver('cg.js') }}"></script>
