@@ -226,6 +226,8 @@
   </div>
 
   <button type="button" class="lir-open-btn" id="lirBtn" data-tab="result" hidden onclick="openLir()"><i class="bi bi-file-earmark-text"></i> LIR · LOADING INSTRUCTION/REPORT</button>
+  <!-- 重心概估（測試版）：把 LIR 同一份資料帶到 /cg，這頁本身不受影響 -->
+  <button type="button" class="lir-open-btn" id="cgBtn" data-tab="result" style="order:99"><i class="bi bi-bullseye"></i> CG ESTIMATE · 重心概估</button>
   </div><!-- /ls-col-result -->
   </div><!-- /ls-cols -->
 
@@ -310,5 +312,21 @@
 </div>
 
 <script src="/static/loadsheet.js?v={{ asset_ver('loadsheet.js') }}"></script>
+<script>
+/* 重心概估：只讀現有資料。沒填行李總數時艙重不完整，留空給人補，不帶 0 */
+document.getElementById('cgBtn').addEventListener('click', () => {
+  const d = lirData(), p = lirPax(), has = v('totalPcs') > 0, holds = {}, auto = [];
+  if (has) [1, 3, 4, 5].forEach(n => { holds['h' + n] = (d.holds['HOLD' + n] || {}).kg ?? null; auto.push('hold-h' + n); });
+  const zones = [0, 1, 2].map(i => { const z = (p && p.z && p.z[i]) || {};
+    ['a', 'c', 'i'].forEach(k => { if (z[k] != null) auto.push('pax-' + i + k); });
+    return { a: z.a ?? null, c: z.c ?? null, i: z.i ?? null }; });
+  const left = has ? v('totalPcs') - Object.values(holdPcs).reduce((a, b) => a + b, 0) : 0;
+  try {
+    sessionStorage.setItem('cg_import', JSON.stringify({ ac: d.ac, flight: d.flight, seats: [180, 186].includes(d.seats) ? d.seats : null, holds, zones, auto, left }));
+    sessionStorage.removeItem('cg_form');
+  } catch (e) {}
+  location.href = '/cg{{ '?from=wb' if standalone else '' }}';
+});
+</script>
 </body>
 </html>
