@@ -20,7 +20,7 @@
     <a class="cg-back" id="cgBack" href="{{ back }}"><span class="back-arrow">‹</span>返回</a>
     <div class="header-title">
       <div class="header-title-zh">重心概估</div>
-      <div class="header-title-en">A320 · 測試版</div>
+      <div class="header-title-en"><span id="cgType">A320</span> · 測試版</div>
     </div>
     <span class="cg-spacer"></span>
   </div>
@@ -49,7 +49,7 @@
 
   <details class="card" id="cgSettings">
     <summary class="card-title">設定（假設值）<span class="cg-note"><span class="cg-changed" id="cgChanged" hidden>已改過 </span><i class="bi bi-chevron-down" style="display:inline-block"></i></span></summary>
-    <div class="cg-seats">
+    <div class="cg-seats" id="cgSeats">
       <button type="button" class="cg-seat" data-seats="180">180 座</button>
       <button type="button" class="cg-seat" data-seats="186">186 座</button>
     </div>
@@ -57,10 +57,12 @@
       {% for k, name in [('dow', '空機 DOW kg'), ('cg', '空機重心 %'), ('spread', '重心誤差 ±%'), ('adult', '大人 kg'), ('child', '小孩 kg'), ('infant', '嬰兒 kg')] %}
       <div class="si-field"><label class="si-field-label" for="set-{{ k }}">{{ name }}</label><input class="si-input" id="set-{{ k }}" data-set="{{ k }}" type="text" inputmode="decimal" autocomplete="off"></div>
       {% endfor %}
-      <div class="si-field wide"><label class="si-field-label" for="set-mzfw">MZFW</label><select id="set-mzfw" data-set="mzfw"><option value="62500">62,500 kg</option><option value="65300">65,300 kg（A320neo）</option></select></div>
+      <div class="si-field wide"><label class="si-field-label" for="set-mzfw">MZFW</label><select id="set-mzfw" data-set="mzfw"></select></div>
     </div>
     <button type="button" class="cg-reset" id="cgReset">恢復預設</button>
-    <div class="cg-hint">圖上的點是中值，橫條是估算誤差（低到高）。後限 37% 是假設值。前限取自 Airbus 教材算例。各艙與客艙位置是依 Airbus 公開手冊的圖估算，不是公司資料。客艙分區依 Z2 表單，FD、AK 尚未確認。</div>
+    <div class="cg-hint">圖上的點是中值，橫條是估算誤差（低到高）。</div>
+    <div class="cg-hint" data-hint="A320">後限 37% 是假設值。前限取自 Airbus 教材算例。各艙與客艙位置是依 Airbus 公開手冊的圖估算，不是公司資料。客艙分區依 Z2 表單，FD、AK 尚未確認。</div>
+    <div class="cg-hint" data-hint="A321" hidden>範圍框與各艙位置量自網路公開的教學用 A321 配平表（238 座），不是公司資料。客艙依 236 座、OA／OB／OC 102／65／69 人換算。空機重量、空機重心、MZFW 是假設值。</div>
   </details>
 </div></div>
 <script src="/static/cg.js?v={{ asset_ver('cg.js') }}"></script>

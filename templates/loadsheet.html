@@ -320,7 +320,7 @@ document.getElementById('cgBtn').addEventListener('click', () => {
   /* 重開頁面後沒有選中航班，用存檔裡記住的那班找人數 */
   const fl = lirActive() || (_cgo && _cgo.flight) || '', fd = (_ldmFlights.find(x => x.flight === fl) || {});
   const p = lirPax() || lirPaxAll()[(_ldmDate || ldmDateStr(0)) + ':' + fl] || null;
-  if (has) [1, 3, 4, 5].forEach(n => { holds['h' + n] = (d.holds['HOLD' + n] || {}).kg ?? null; });
+  if (has) [1, 2, 3, 4, 5].forEach(n => { holds['h' + n] = (d.holds['HOLD' + n] || {}).kg ?? null; });
   const zones = [0, 1, 2].map(i => { const z = (p && p.z && p.z[i]) || {};
     return { a: z.a ?? null, c: z.c ?? null, i: z.i ?? null }; });
   const left = has ? v('totalPcs') - Object.values(holdPcs).reduce((a, b) => a + b, 0) : 0;
