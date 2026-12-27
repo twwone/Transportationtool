@@ -16,7 +16,7 @@ const CG = (() => {
       zoneSeats: seats => [60, 60, seats === 186 ? 66 : 60],
       front: [[37230, 18.39], [53000, 17.38], [63000, 19.01], [72000, 18.75]], aft: [[0, 37]],
       defaults: { dow: 43000, cg: 30, spread: 3, adult: 75, child: 35, infant: 10, mzfw: 62500 },
-      mzfw: [[62500, '62,500 kg'], [65300, '65,300 kg（A320neo）']],
+      mzfw: [[62500, '62,500 kg'], [65300, '65,300 kg (A320neo)']],
     },
     /* A321：依公開的教學用 A321 Load and Trim Sheet（archive.org loadsheet-loadmessage-a320，238 座，標示 TRAINING USE ONLY）量測
        ref 與公式：表上印的 I = (H-arm - 23.1171) × W / 1000 + 50；貨艙：各艙指數刻度間距反推
@@ -66,10 +66,10 @@ const CG = (() => {
     const holds = HOLDS(d.ac), set = {}, missing = [];
     for (const k of Object.keys(t.defaults)) {
       set[k] = num(s[k]);
-      if (set[k] == null || (set[k] === 0 && ['dow', 'mzfw', 'adult'].includes(k)) || (k === 'cg' && set[k] > 100)) missing.push('設定值');
+      if (set[k] == null || (set[k] === 0 && ['dow', 'mzfw', 'adult'].includes(k)) || (k === 'cg' && set[k] > 100)) missing.push('SETTINGS value');
     }
     const seats = t.seats.includes(d.seats) ? d.seats : null;
-    if (!seats) missing.push('座位數');
+    if (!seats) missing.push('Seat count');
     const kg = {}, max = t.max(seats), over = [];
     holds.forEach(h => {
       kg[h] = num(d.holds[h]);
@@ -83,8 +83,8 @@ const CG = (() => {
       return { a, c: opt(z.c), i: opt(z.i) };
     });
     zones.forEach((z, i) => {
-      const lack = [['a', '大人'], ['c', '小孩'], ['i', '嬰兒']].filter(([k]) => z[k] == null).map(x => x[1]);
-      if (lack.length) missing.push(`${'ABC'[i]} 區${lack.join('、')}`);
+      const lack = [['a', 'Adult'], ['c', 'Child'], ['i', 'Infant']].filter(([k]) => z[k] == null).map(x => x[1]);
+      if (lack.length) missing.push(`Zone ${'ABC'[i]} ${lack.join(' / ')}`);
     });
     const overSeat = !seats ? [] : zones.map((z, i) => (z.a || 0) + (z.c || 0) > t.zoneSeats(seats)[i] ? i : -1).filter(i => i >= 0);
     if (missing.length) return { level: 'missing', missing: [...new Set(missing)], over, overSeat };
@@ -101,7 +101,7 @@ const CG = (() => {
     const level = zfw > set.mzfw || mid < f || mid > back ? 'red'
       : lo - f >= MARGIN && back - hi >= MARGIN ? 'green' : 'yellow';
     const r = { level, zfw, idx, lo, mid, hi, front: f, aft: back, mzfw: set.mzfw, over, overSeat, zeroed,
-                side: mid < (f + back) / 2 ? '偏前' : '偏後', overMzfw: Math.max(0, zfw - set.mzfw) };
+                side: mid < (f + back) / 2 ? 'forward side' : 'aft side', overMzfw: Math.max(0, zfw - set.mzfw) };
     r.move = level === 'green' || r.overMzfw ? null : suggest(r, kg, max, t.hold);
     return r;
   }
@@ -177,7 +177,7 @@ if (typeof document !== 'undefined') (() => {
     $('cgSeats').hidden = t.seats.length < 2;
     document.querySelectorAll('[data-hint]').forEach(el => { el.hidden = el.dataset.hint !== d.ac; });
     document.querySelectorAll('[data-set]').forEach(el => { el.value = set[el.dataset.set]; });
-    $('cgFlight').textContent = d.at ? ` · 已帶入 ${d.flight || ''} ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '';
+    $('cgFlight').textContent = d.at ? ` · Imported ${d.flight || ''} ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '';
   }
 
   const show0 = lv => ['green', 'yellow', 'red'].includes(lv);
@@ -186,24 +186,24 @@ if (typeof document !== 'undefined') (() => {
     const max = CG.holdMax(d.seats, d.ac);
     const box = $('cgResult'), lines = [];
     let level = r.level, title, range = '';
-    if (level === 'missing') { title = '資料不足'; range = d.at ? '請回 W&B 補：' + r.missing.join('、') : '請從 W&B 的 RESULT 按 CG ESTIMATE 進來'; }
-    else if (d.left) { level = 'missing'; title = '資料不足'; range = d.left > 0 ? `行李還有 ${d.left} 件未分配艙位，各艙重量不完整` : `各艙行李比總件數多 ${-d.left} 件`; lines.push(['', '請回 W&B 按 COMPUTE 分配完再進來。']); }
+    if (level === 'missing') { title = 'INCOMPLETE DATA'; range = d.at ? 'Fill in on W&B: ' + r.missing.join(', ') : 'Open this page from W&B: RESULT, then CG ESTIMATE'; }
+    else if (d.left) { level = 'missing'; title = 'INCOMPLETE DATA'; range = d.left > 0 ? `${d.left} pcs not assigned to a hold, hold weights incomplete` : `Holds have ${-d.left} pcs more than the total`; lines.push(['', 'Go back to W&B, press COMPUTE, then reopen.']); }
     else {
-      title = { green: '大概在範圍內', yellow: '靠近邊緣', red: '可能超出' }[level];
-      range = `約 ${f1(r.lo)}% 到 ${f1(r.hi)}% MAC，${r.side}`;
-      if (r.overMzfw) lines.push(['bad', `ZFW ${f0(r.zfw)} kg 超過 MZFW ${f0(r.overMzfw)} kg，移艙沒有用，要減重。`]);
+      title = { green: 'LIKELY WITHIN LIMITS', yellow: 'CLOSE TO LIMIT', red: 'MAY EXCEED LIMITS' }[level];
+      range = `Approx. ${f1(r.lo)}% to ${f1(r.hi)}% MAC, ${r.side}`;
+      if (r.overMzfw) lines.push(['bad', `ZFW ${f0(r.zfw)} kg exceeds MZFW by ${f0(r.overMzfw)} kg. Moving bags will not help, reduce weight.`]);
       else if (level !== 'green') {
         const m = r.move;
-        lines.push(['tip', !m ? '各艙之間沒有可移的空間，移艙幫不上忙。'
-          : `${m.enough ? '建議' : '最多可'}從 ${holdName(m.from)} 移約 ${f0(m.kg)} kg 到 ${holdName(m.to)}，移後約 ${f1(m.lo)}% 到 ${f1(m.hi)}%${m.enough ? '' : '，仍不夠'}。`]);
+        lines.push(['tip', !m ? 'No useful move between holds.'
+          : `${m.enough ? 'Suggest moving' : 'Best single move:'} approx. ${f0(m.kg)} kg from ${holdName(m.from)} to ${holdName(m.to)}. Result approx. ${f1(m.lo)}% to ${f1(m.hi)}%${m.enough ? '' : ', still not enough'}.`]);
       }
     }
     if (show0(level)) {
-      if (d.guess) lines.push(['note', '座位數沒讀到，先用 180 座算；186 座請在設定改。']);
-      if (r.zeroed) lines.push(['note', '小孩、嬰兒沒填的當 0 人。']);
+      if (d.guess) lines.push(['note', 'Seat count not found, using 180. Change to 186 in SETTINGS if needed.']);
+      if (r.zeroed) lines.push(['note', 'Blank child / infant counted as 0.']);
     }
-    (r.over || []).forEach(h => lines.push(['bad', `${holdName(h)} 超過上限 ${f0(max[h])} kg`]));
-    (r.overSeat || []).forEach(i => lines.push(['bad', `${'ABC'[i]} 區人數超過座位數，請檢查`]));
+    (r.over || []).forEach(h => lines.push(['bad', `${holdName(h)} exceeds limit ${f0(max[h])} kg`]));
+    (r.overSeat || []).forEach(i => lines.push(['bad', `Zone ${'ABC'[i]} has more passengers than seats, please check`]));
     box.className = 'cg-result ' + level;
     $('cgTitle').textContent = title;
     $('cgRange').textContent = range;
@@ -249,7 +249,7 @@ if (typeof document !== 'undefined') (() => {
     const [dx, dy] = xy(docg, dow), y = Y(r.zfw), [a, m, b] = r.idx.map(X), out = r.level === 'red';
     o.push(`<circle cx="${dx}" cy="${dy}" r="5" class="dow"/>`);
     o.push(`<g class="zf${out ? ' out' : ''}"><path d="M${a} ${y}H${b}M${a} ${y - 5}V${y + 5}M${b} ${y - 5}V${y + 5}"/><circle cx="${m}" cy="${y}" r="${out ? 6 : 5}"/></g>`);
-    $('cgChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="重心圖：ZFW ${f0(r.zfw)} 公斤，約 ${f1(r.lo)}% 到 ${f1(r.hi)}% MAC">${o.join('')}</svg>`;
+    $('cgChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="CG envelope: ZFW ${f0(r.zfw)} kg, approx. ${f1(r.lo)}% to ${f1(r.hi)}% MAC">${o.join('')}</svg>`;
   }
 
   document.addEventListener('input', e => {
