@@ -50,6 +50,10 @@ def _name_of(token: str):
     t = _db["tokens"].get(token)
     return t["name"] if t else None
 
+def _day(ts) -> int:
+    """台灣時間的第幾天，用來判斷兩筆是不是同一天。"""
+    return int(ts + 8 * 3600) // 86400
+
 def _save_nolock():
     """清掉過期紀錄並存檔；呼叫前要先拿 _lock。"""
     cut = time.time() - KEEP_SEC
@@ -340,14 +344,19 @@ def register(app, auth, parse, clean_title, get_domain, fav_add, fav_has):
             return err
         token = data["token"]
         with _lock:
-            # 同一人重看同一部：只留一筆，移到最上面
-            _db["log"] = [r for r in _db["log"] if not (r["t"] == token and r["slug"] == m["slug"])]
-            _db["log"].insert(0, {
-                "id": secrets.token_hex(6), "t": token, "slug": m["slug"], "code": m["code"],
-                "title": clean_title(str(data.get("title", ""))[:300], m["code"]),
-                "url": video_url(m), "img": m["img"], "ts": int(time.time()),
-            })
-            _save()
+            # 跟這個人最後一筆同一部：多半是重開瀏覽器時分頁自動載入，不新增也不改時間
+            last = next((r for r in _db["log"] if r["t"] == token), None)
+            if not last or last["slug"] != m["slug"]:
+                now = int(time.time())
+                # 同一天重看只留最新一筆；以前日子的紀錄保留在原本那天
+                _db["log"] = [r for r in _db["log"] if not (
+                    r["t"] == token and r["slug"] == m["slug"] and _day(r["ts"]) == _day(now))]
+                _db["log"].insert(0, {
+                    "id": secrets.token_hex(6), "t": token, "slug": m["slug"], "code": m["code"],
+                    "title": clean_title(str(data.get("title", ""))[:300], m["code"]),
+                    "url": video_url(m), "img": m["img"], "ts": now,
+                })
+                _save()
         return out({"ok": True, "fav": fav_has(video_url(m))})
 
     @app.route("/api/v/watch/act", methods=["POST"])
